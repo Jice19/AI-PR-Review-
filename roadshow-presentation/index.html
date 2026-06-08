@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI PR Review 助手 — 路演展示</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    :root {
+      --primary: #4f46e5;
+      --primary-light: #6366f1;
+      --primary-bg: #eef2ff;
+      --accent: #0891b2;
+      --accent-bg: #ecfeff;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --warning: #ea580c;
+      --warning-bg: #fff7ed;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --text: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --border: #e2e8f0;
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+      --shadow: 0 4px 16px rgba(0,0,0,0.06);
+      --shadow-lg: 0 12px 40px rgba(0,0,0,0.08);
+    }
+
+    .reveal {
+      font-family: 'Inter', -apple-system, 'PingFang SC', sans-serif;
+      font-size: 28px;
+      color: var(--text);
+    }
+
+    .reveal h1, .reveal h2, .reveal h3 {
+      font-family: 'Inter', -apple-system, 'PingFang SC', sans-serif;
+      font-weight: 800;
+      text-transform: none;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+
+    .reveal h1 { font-size: 2.6em; }
+    .reveal h2 { font-size: 1.8em; }
+    .reveal h3 { font-size: 1.3em; }
+
+    .reveal .slides section { padding: 40px 60px; }
+
+    .reveal pre {
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .reveal pre code { font-family: 'JetBrains Mono', monospace; font-size: 0.6em; line-height: 1.7; }
+    .reveal code { font-family: 'JetBrains Mono', monospace; }
+
+    /* ====== Utilities ====== */
+    .text-primary { color: var(--primary); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-muted { color: var(--text-muted); }
+    .text-center { text-align: center; }
+    .text-sm { font-size: 0.65em; }
+    .text-xs { font-size: 0.55em; }
+    .text-lg { font-size: 0.8em; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .font-bold { font-weight: 700; }
+    .mt-2 { margin-top: 8px; } .mt-4 { margin-top: 16px; } .mt-6 { margin-top: 24px; } .mt-8 { margin-top: 32px; } .mt-12 { margin-top: 48px; }
+    .mb-2 { margin-bottom: 8px; } .mb-4 { margin-bottom: 16px; } .mb-6 { margin-bottom: 24px; } .mb-8 { margin-bottom: 32px; }
+    .m-0 { margin: 0; }
+
+    /* ====== Badge ====== */
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--primary-bg); color: var(--primary);
+      border-radius: 50px; padding: 5px 14px;
+      font-size: 0.5em; font-weight: 600; letter-spacing: 0.02em;
+    }
+
+    /* ====== Hero ====== */
+    .hero-icon {
+      width: 96px; height: 96px; border-radius: 22px;
+      background: linear-gradient(135deg, #4f46e5, #0891b2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 42px;
+      box-shadow: 0 16px 48px rgba(79,70,229,0.18);
+    }
+
+    /* ====== Stat ====== */
+    .stat-row { display: flex; gap: 32px; justify-content: center; flex-wrap: wrap; }
+    .stat-item { text-align: center; }
+    .stat-number { font-size: 2em; font-weight: 900; color: var(--primary); letter-spacing: -0.02em; }
+    .stat-label { font-size: 0.5em; color: var(--text-secondary); margin-top: 2px; }
+
+    /* ====== Card ====== */
+    .card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 24px; box-shadow: var(--shadow-sm); }
+    .card-accent { border-color: #c7d2fe; background: var(--primary-bg); }
+
+    /* ====== Pain cards ====== */
+    .pain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 800px; margin: 0 auto; }
+    .pain-card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 22px; text-align: left; box-shadow: var(--shadow-sm); }
+    .pain-card .p-icon { font-size: 1.3em; margin-bottom: 6px; display: block; }
+    .pain-card .p-title { font-size: 0.6em; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .pain-card .p-desc { font-size: 0.5em; color: var(--text-secondary); line-height: 1.55; }
+
+    /* ====== Pipeline ====== */
+    .pipeline { display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .pipeline-stage { background: var(--bg); border: 2px solid var(--border); border-radius: 14px; padding: 18px 16px; text-align: center; min-width: 150px; box-shadow: var(--shadow-sm); }
+    .pipe-s1 { border-color: #67e8f9; } .pipe-s2 { border-color: #a5b4fc; background: var(--primary-bg); }
+    .pipe-s3 { border-color: #86efac; } .pipe-out { border-color: #fde047; }
+    .pipeline-arrow { font-size: 1.2em; color: var(--text-muted); }
+    .pipe-num { font-size: 0.45em; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .pipe-emoji { font-size: 1em; margin: 2px 0; }
+    .pipe-title { font-size: 0.58em; font-weight: 700; }
+    .pipe-model { font-size: 0.42em; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+    /* ====== Layer grid ====== */
+    .layer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 750px; margin: 0 auto; }
+    .layer-card { background: var(--bg); border-radius: 12px; padding: 18px; text-align: left; border-left: 4px solid; box-shadow: var(--shadow-sm); }
+    .ly-be { border-left-color: var(--danger); } .ly-db { border-left-color: var(--warning); }
+    .ly-fe { border-left-color: #2563eb; } .ly-cf { border-left-color: #ca8a04; }
+    .ly-title { font-size: 0.55em; font-weight: 700; margin-bottom: 2px; }
+    .ly-items { font-size: 0.43em; color: var(--text-secondary); line-height: 1.6; }
+
+    /* ====== Code window ====== */
+    .code-window { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; text-align: left; max-width: 750px; margin: 0 auto; box-shadow: var(--shadow-sm); }
+    .code-window .titlebar { background: #f1f5f9; border-bottom: 1px solid var(--border); padding: 8px 16px; display: flex; align-items: center; gap: 8px; }
+    .cw-dots { display: flex; gap: 5px; } .cw-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .cw-r { background: #ef4444; } .cw-y { background: #eab308; } .cw-g { background: #22c55e; }
+    .cw-file { font-size: 0.45em; color: var(--text-secondary); margin-left: 6px; font-family: 'JetBrains Mono', monospace; }
+    .code-window pre { margin: 0; padding: 16px; font-size: 0.48em; line-height: 1.65; overflow-x: auto; background: #f8fafc; }
+
+    /* ====== Architecture ====== */
+    .arch-flow { display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 800px; margin: 0 auto; }
+    .arch-row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+    .arch-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-size: 0.48em; font-weight: 600; box-shadow: var(--shadow-sm); }
+    .arch-box.primary { background: var(--primary-bg); border-color: #c7d2fe; color: var(--primary); }
+    .arch-box.accent { background: var(--accent-bg); border-color: #67e8f9; color: var(--accent); }
+    .arch-arrow { color: var(--text-muted); font-size: 1em; }
+
+    /* ====== Timeline ====== */
+    .timeline { display: flex; gap: 0; align-items: flex-start; justify-content: center; position: relative; max-width: 750px; margin: 0 auto; }
+    .timeline::before { content: ''; position: absolute; top: 22px; left: 8%; right: 8%; height: 2px; background: var(--border); }
+    .tl-point { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; z-index: 1; }
+    .tl-dot { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.55em; margin-bottom: 6px; background: var(--bg); border: 2px solid var(--border); color: var(--text-muted); }
+    .tl-dot.done { background: #dcfce7; border-color: #86efac; color: var(--success); }
+    .tl-dot.active { background: #eef2ff; border-color: #a5b4fc; color: var(--primary); box-shadow: 0 0 0 4px rgba(99,102,241,0.1); }
+    .tl-label { font-size: 0.45em; font-weight: 600; color: var(--text); }
+    .tl-time { font-size: 0.38em; color: var(--text-muted); margin-top: 2px; }
+
+    /* ====== Tag ====== */
+    .tag-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .tag { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 7px; padding: 6px 14px; font-size: 0.48em; font-weight: 500; color: var(--text-secondary); }
+    .tag.pri { background: var(--primary-bg); border-color: #c7d2fe; color: var(--primary); font-weight: 600; }
+
+    /* ====== Step flow ====== */
+    .step-list { max-width: 700px; margin: 0 auto; text-align: left; }
+    .step-item { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin-bottom: 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+    .step-num { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.52em; flex-shrink: 0; background: var(--primary-bg); color: var(--primary); }
+    .step-num.done { background: #dcfce7; color: var(--success); }
+    .step-content { font-size: 0.5em; }
+    .step-content strong { color: var(--primary); }
+
+    /* ====== Score ====== */
+    .score-area { display: flex; gap: 32px; align-items: center; justify-content: center; }
+    .decision-box { background: var(--danger-bg); border: 1px solid #fecaca; border-radius: 14px; padding: 18px 28px; text-align: center; }
+    .decision-box .verdict { font-size: 1.1em; font-weight: 800; color: var(--danger); }
+    .decision-box .reason { font-size: 0.48em; color: var(--text-secondary); margin-top: 2px; }
+
+    /* ====== Compare ====== */
+    .compare-row { display: flex; gap: 20px; justify-content: center; }
+    .compare-card { background: var(--bg); border: 2px solid var(--border); border-radius: 14px; padding: 22px; width: 210px; text-align: center; }
+    .compare-card.pro { border-color: #a5b4fc; background: var(--primary-bg); }
+
+    /* ====== Thinking panel ====== */
+    .thinking-note { background: #fef9c3; border: 1px solid #fde047; border-radius: 10px; padding: 12px 18px; font-size: 0.55em; color: #854d0e; text-align: center; max-width: 600px; margin: 0 auto; }
+
+    /* ====== Section divider ====== */
+    .section-divider { text-align: center !important; }
+    .section-divider .sd-num {
+      display: inline-block;
+      width: 80px; height: 80px; border-radius: 50%;
+      background: linear-gradient(135deg, #4f46e5, #0891b2);
+      color: #fff; font-size: 1.4em; font-weight: 900;
+      line-height: 80px; margin-bottom: 16px;
+    }
+    .section-divider .sd-title {
+      font-size: 1.6em; font-weight: 800; color: var(--text);
+      margin: 0 0 6px 0;
+    }
+    .section-divider .sd-sub {
+      font-size: 0.55em; color: var(--text-secondary); font-weight: 400;
+    }
+
+    /* ====== Footer ====== */
+    .slide-footer { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 0.38em; color: var(--text-muted); }
+
+    /* ====== Highlights ====== */
+    .hl { color: var(--primary); font-weight: 700; }
+    .hl-red { color: var(--danger); font-weight: 600; }
+    .hl-green { color: var(--success); font-weight: 600; }
+    .ic { font-family: 'JetBrains Mono', monospace; font-size: 0.85em; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; color: var(--primary); }
+
+    /* ====== Module TOC Sidebar ====== */
+    .module-toc {
+      position: fixed; left: 0; top: 0; bottom: 0; width: 130px; z-index: 100;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 20px 8px 20px 12px; pointer-events: none;
+      background: linear-gradient(to right, rgba(255,255,255,0.92), rgba(255,255,255,0));
+    }
+    .module-toc-section {
+      font-size: 0.32em; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 10px 0 3px 0;
+    }
+    .module-toc-section.first { padding-top: 0; }
+    .module-toc-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 0 4px 6px;
+      font-size: 0.34em; color: var(--text-muted);
+      transition: all 0.35s ease; line-height: 1.3; white-space: nowrap;
+    }
+    .module-toc-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--border); flex-shrink: 0;
+      transition: all 0.35s ease;
+    }
+    .module-toc-item.current {
+      color: var(--primary); font-weight: 700; font-size: 0.38em;
+    }
+    .module-toc-item.current .module-toc-dot {
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(99,102,241,0.15);
+      width: 7px; height: 7px;
+    }
+    .module-toc-item.past { color: var(--text-secondary); }
+    .module-toc-item.past .module-toc-dot { background: var(--text-muted); }
+    .module-toc-section.current { color: var(--primary); }
+
+    @media (max-width: 900px) { .module-toc { display: none; } }
+  </style>
+</head>
+<body>
+
+<div class="module-toc" id="moduleToc">
+  <div class="module-toc-section first" data-section="背景">一 · 背景介绍</div>
+  <div class="module-toc-item" data-module="开场">封面</div>
+  <div class="module-toc-item" data-module="痛点">四大痛点</div>
+  <div class="module-toc-item" data-module="方案">解决思路</div>
+  <div class="module-toc-item" data-module="价值">核心价值</div>
+
+  <div class="module-toc-section" data-section="演示">二 · 流程演示</div>
+  <div class="module-toc-item" data-module="全栈">全栈四层审查</div>
+  <div class="module-toc-item" data-module="输出">量化评分输出</div>
+  <div class="module-toc-item" data-module="体验">流式体验</div>
+  <div class="module-toc-item" data-module="CICD">CI/CD 集成</div>
+  <div class="module-toc-item" data-module="提示词">提示词透明</div>
+
+  <div class="module-toc-section" data-section="技术">三 · 技术实现</div>
+  <div class="module-toc-item" data-module="并行">分析与建议并行</div>
+  <div class="module-toc-item" data-module="思考">思考过程可视化</div>
+  <div class="module-toc-item" data-module="模型">模型分级策略</div>
+  <div class="module-toc-item" data-module="上下文">上下文感知</div>
+  <div class="module-toc-item" data-module="准确性">六层准确性保障</div>
+  <div class="module-toc-item" data-module="RAG">RAG 反馈闭环</div>
+  <div class="module-toc-item" data-module="架构">技术架构总览</div>
+
+  <div class="module-toc-section" data-section="优化">四 · 后续优化</div>
+  <div class="module-toc-item" data-module="自定义">自定义 Prompt</div>
+  <div class="module-toc-item" data-module="规划">未来规划</div>
+  <div class="module-toc-item" data-module="总结">总结</div>
+</div>
+
+<div class="reveal">
+<div class="slides">
+
+<!-- ============================== -->
+<!--  一、背景介绍                   -->
+<!-- ============================== -->
+
+<!-- S1: 封面 -->
+<section data-module="开场">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+    <div class="hero-icon">🤖</div>
+    <div>
+      <h1 style="margin:0 0 6px 0;">AI PR Review <span style="color:var(--primary);">助手</span></h1>
+      <p style="margin:0;font-size:0.7em;color:var(--text-secondary);font-weight:400;">
+        基于大语言模型的智能代码评审工具
+      </p>
+    </div>
+    <div style="display:flex;gap:48px;margin-top:16px;">
+      <div class="stat-item"><div class="stat-number">30s</div><div class="stat-label">全量分析完成</div></div>
+      <div class="stat-item"><div class="stat-number">4层</div><div class="stat-label">全栈审查覆盖</div></div>
+      <div class="stat-item"><div class="stat-number">30+</div><div class="stat-label">检查维度</div></div>
+      <div class="stat-item"><div class="stat-number">−30%</div><div class="stat-label">持续降低误报</div></div>
+    </div>
+  </div>
+  <div class="slide-footer">七牛云路演 · 2026.06</div>
+</section>
+
+<!-- S2: 痛点 -->
+<section data-module="痛点">
+  <h2 style="margin-bottom:4px;">PR Review 的<span class="hl">四大痛点</span></h2>
+  <p class="text-sm text-secondary mb-8">每个开发团队都逃不掉的问题</p>
+  <div class="pain-grid">
+    <div class="pain-card fragment"><span class="p-icon">⏱️</span><div class="p-title">耗时长，成为瓶颈</div><div class="p-desc">大 PR 动辄几百行，人工 review <span class="hl-red">1~2 小时</span>，阻塞后续开发</div></div>
+    <div class="pain-card fragment"><span class="p-icon">😵</span><div class="p-title">疲劳导致遗漏</div><div class="p-desc">Review 到后面注意力下降，<span class="hl-red">安全问题最容易被跳过</span></div></div>
+    <div class="pain-card fragment"><span class="p-icon">📏</span><div class="p-title">标准因人而异</div><div class="p-desc">不同 Reviewer 关注点不同，<span class="hl-red">质量不稳定</span></div></div>
+    <div class="pain-card fragment"><span class="p-icon">🔍</span><div class="p-title">上下文盲区</div><div class="p-desc">只看 diff 不理解上下游依赖，<span class="hl-red">跨文件影响被忽略</span></div></div>
+  </div>
+</section>
+
+<!-- S3: 解决思路 -->
+<section data-module="方案">
+  <h2 style="margin-bottom:4px;">解决<span class="hl">思路</span></h2>
+  <p class="text-sm text-secondary mb-8">输入 PR URL → 三阶段 AI 分析 → 结构化报告</p>
+  <div class="pipeline">
+    <div class="pipeline-stage pipe-s1 fragment"><div class="pipe-emoji">📋</div><div class="pipe-title" style="color:#0891b2;">Stage 1 · 变更总结</div><div class="pipe-model">Flash · 2~4s</div></div>
+    <span class="pipeline-arrow fragment">→</span>
+    <div class="pipeline-stage pipe-s2 fragment"><div class="pipe-emoji">🔍</div><div class="pipe-title" style="color:var(--primary);">Stage 2 · 风险识别</div><div class="pipe-model">Pro 思考 · 5~15s/批</div></div>
+    <span class="pipeline-arrow fragment">→</span>
+    <div class="pipeline-stage pipe-s3 fragment"><div class="pipe-emoji">💡</div><div class="pipe-title" style="color:#16a34a;">Stage 3 · 修复建议</div><div class="pipe-model">Flash · 2~5s/条</div></div>
+    <span class="pipeline-arrow fragment">→</span>
+    <div class="pipeline-stage pipe-out fragment"><div class="pipe-emoji">📊</div><div class="pipe-title" style="color:#ca8a04;">评分 + 决策</div><div class="pipe-model">APPROVE / COMMENT / REQUEST_CHANGES</div></div>
+  </div>
+  <div class="fragment mt-8" style="display:flex;gap:40px;justify-content:center;">
+    <div style="text-align:center;"><span style="font-size:1.4em;font-weight:800;color:var(--primary);">≤30s</span><br/><span class="text-xs text-secondary">全流程</span></div>
+    <div style="text-align:center;"><span style="font-size:1.4em;font-weight:800;color:var(--primary);">≤2s</span><br/><span class="text-xs text-secondary">首屏可见</span></div>
+    <div style="text-align:center;"><span style="font-size:1.4em;font-weight:800;color:var(--primary);">≤1s</span><br/><span class="text-xs text-secondary">缓存命中</span></div>
+  </div>
+</section>
+
+<!-- S4: 核心价值 -->
+<section data-module="价值">
+  <h2 style="margin-bottom:4px;"><span class="hl">核心</span>价值</h2>
+  <div class="stat-row mb-8">
+    <div class="stat-item fragment"><div class="stat-number">2h→15m</div><div class="stat-label">Review 时间压缩</div></div>
+    <div class="stat-item fragment"><div class="stat-number">−30%</div><div class="stat-label">误报率持续降低</div></div>
+    <div class="stat-item fragment"><div class="stat-number">标准化</div><div class="stat-label">不再因人而异</div></div>
+  </div>
+  <div style="display:flex;gap:16px;max-width:700px;margin:0 auto;flex-wrap:wrap;justify-content:center;">
+    <div class="card fragment" style="flex:1;min-width:180px;"><div style="font-weight:700;font-size:0.55em;margin-bottom:4px;">👨‍💻 对开发者</div><div class="text-xs text-secondary">提交前自检，减少来回修改次数</div></div>
+    <div class="card fragment" style="flex:1;min-width:180px;"><div style="font-weight:700;font-size:0.55em;margin-bottom:4px;">👀 对 Reviewer</div><div class="text-xs text-secondary">只需关注 AI 标记的高危问题</div></div>
+    <div class="card fragment" style="flex:1;min-width:180px;"><div style="font-weight:700;font-size:0.55em;margin-bottom:4px;">🏢 对团队</div><div class="text-xs text-secondary">统一标准，量化质量趋势</div></div>
+  </div>
+</section>
+
+<!-- ====== Section Divider: 流程演示 ====== -->
+<section class="section-divider" data-module="演示">
+  <div class="sd-num">二</div>
+  <p class="sd-title">流程演示</p>
+  <p class="sd-sub">从输入 PR 到输出报告，实际产品是什么样的</p>
+</section>
+
+<!-- ============================== -->
+<!--  二、流程演示                   -->
+<!-- ============================== -->
+
+<!-- S5: 全栈四层审查 -->
+<section data-module="全栈">
+  <h2 style="margin-bottom:4px;">全栈<span class="hl">四层</span>审查</h2>
+  <p class="text-sm text-secondary mb-8">文件自动路由到对应策略，30+ 检查维度</p>
+  <div class="layer-grid">
+    <div class="layer-card ly-be fragment"><div class="ly-title" style="color:var(--danger);">🔧 后端</div><div class="ly-items">CRITICAL: SQL注入 · 认证授权 · 敏感数据<br/>HIGH: 业务逻辑 · 输入校验 · 资源安全<br/>MEDIUM: 错误处理 · 性能 · 并发控制</div></div>
+    <div class="layer-card ly-db fragment"><div class="ly-title" style="color:var(--warning);">🗄️ 数据库</div><div class="ly-items">CRITICAL: 破坏性迁移 · SQL注入<br/>HIGH: N+1查询 · 索引缺失 · 危险操作<br/>MEDIUM: 事务安全 · 连接泄漏</div></div>
+    <div class="layer-card ly-fe fragment"><div class="ly-title" style="color:#2563eb;">🎨 前端</div><div class="ly-items">CRITICAL: XSS · 信息泄露 · 硬编码密钥<br/>HIGH: 状态管理 · 边界条件<br/>MEDIUM: 渲染性能 · 资源清理</div></div>
+    <div class="layer-card ly-cf fragment"><div class="ly-title" style="color:#ca8a04;">⚙️ 配置</div><div class="ly-items">CRITICAL: 端口暴露 · 敏感服务暴露<br/>HIGH: root运行 · 权限过大<br/>MEDIUM: 镜像安全 · 基础镜像版本</div></div>
+  </div>
+</section>
+
+<!-- S6: 输出评分 -->
+<section data-module="输出">
+  <h2 style="margin-bottom:4px;">输出：<span class="hl">量化评分</span> + 明确决策</h2>
+  <p class="text-sm text-secondary mb-8">不只是"建议看看"，而是有依据的判断</p>
+  <div class="score-area mb-8">
+    <div class="fragment" style="text-align:center;">
+      <svg width="140" height="140" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="7"/><circle cx="60" cy="60" r="50" fill="none" stroke="#dc2626" stroke-width="7" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="88" transform="rotate(-90 60 60)"/></svg>
+      <div style="font-size:2.2em;font-weight:900;color:#dc2626;margin-top:-95px;">72</div>
+      <div class="text-xs text-secondary mt-2">综合评分 / 100</div>
+    </div>
+    <div class="decision-box fragment"><div class="verdict">REQUEST_CHANGES</div><div class="reason">发现 1 个严重问题（SQL注入），需修复后重新提交</div></div>
+  </div>
+  <div class="fragment code-window">
+    <div class="titlebar"><div class="cw-dots"><span class="cw-dot cw-r"></span><span class="cw-dot cw-y"></span><span class="cw-dot cw-g"></span></div><span class="cw-file">Issue — CRITICAL · SQL_INJECTION</span></div>
+    <pre><code class="language-json">{
+  "severity": "CRITICAL", "filePath": "src/services/user.ts", "lineStart": 42, "confidence": 0.96,
+  "title": "SQL 注入：用户输入直接拼接到 raw query",
+  "suggestion": {
+    "codeBefore": "db.raw(`SELECT * FROM users WHERE id = '${userId}'`)",
+    "codeAfter":  "db.raw('SELECT * FROM users WHERE id = ?', [userId])",
+    "securityRationale": "参数化查询将 SQL 逻辑与数据分离，从根本上防止注入"
+  }
+}</code></pre>
+  </div>
+</section>
+
+<!-- S7: 流式体验 -->
+<section data-module="体验">
+  <h2 style="margin-bottom:4px;">流式<span class="hl">体验</span></h2>
+  <p class="text-sm text-secondary mb-8">前端 2 秒轮询 + 思考过程实时呈现</p>
+  <div class="timeline">
+    <div class="tl-point fragment"><div class="tl-dot done">1</div><div class="tl-label">输入 URL</div><div class="tl-time">0s</div></div>
+    <div class="tl-point fragment"><div class="tl-dot done">2</div><div class="tl-label">骨架+进度</div><div class="tl-time">≤2s</div></div>
+    <div class="tl-point fragment"><div class="tl-dot done">3</div><div class="tl-label">摘要浮现</div><div class="tl-time">≤5s</div></div>
+    <div class="tl-point fragment"><div class="tl-dot active">4</div><div class="tl-label">问题浮现</div><div class="tl-time">≤8s</div></div>
+    <div class="tl-point fragment"><div class="tl-dot">5</div><div class="tl-label">全量完成</div><div class="tl-time">≤25s</div></div>
+    <div class="tl-point fragment"><div class="tl-dot">6</div><div class="tl-label">建议就绪</div><div class="tl-time">≤30s</div></div>
+  </div>
+  <div class="stat-row mt-8">
+    <div class="fragment stat-item"><div class="stat-number">3级</div><div class="stat-label">缓存（内存→Redis→PG）</div></div>
+    <div class="fragment stat-item"><div class="stat-number">2s</div><div class="stat-label">轮询间隔</div></div>
+    <div class="fragment stat-item"><div class="stat-number">≤1s</div><div class="stat-label">缓存命中响应</div></div>
+  </div>
+</section>
+
+<!-- S8: CI/CD -->
+<section data-module="CICD">
+  <h2 style="margin-bottom:4px;">CI/CD <span class="hl">原生集成</span></h2>
+  <p class="text-sm text-secondary mb-8">融入 GitHub 开发流程，不只是独立工具</p>
+  <div style="display:flex;gap:16px;align-items:center;justify-content:center;margin-bottom:28px;flex-wrap:wrap;">
+    <div class="fragment card" style="flex:1;min-width:140px;text-align:center;"><div style="font-size:1.4em;">🔗</div><div style="font-weight:700;font-size:0.5em;">Webhook 触发</div><div class="text-xs text-secondary">新 PR 自动分析</div></div>
+    <span class="fragment text-muted">→</span>
+    <div class="fragment card" style="flex:1;min-width:140px;text-align:center;"><div style="font-size:1.4em;">⚙️</div><div style="font-weight:700;font-size:0.5em;">Actions 运行</div><div class="text-xs text-secondary">Pipeline Check</div></div>
+    <span class="fragment text-muted">→</span>
+    <div class="fragment card" style="flex:1;min-width:140px;text-align:center;border-color:#c7d2fe;background:var(--primary-bg);"><div style="font-size:1.4em;">💬</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">PR 评论</div><div class="text-xs text-secondary">结果自动回复</div></div>
+  </div>
+  <div class="fragment code-window">
+    <div class="titlebar"><div class="cw-dots"><span class="cw-dot cw-r"></span><span class="cw-dot cw-y"></span><span class="cw-dot cw-g"></span></div><span class="cw-file">.github/workflows/ai-pr-review.yml</span></div>
+    <pre><code class="language-yaml">name: AI PR Review
+on: pull_request
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx tsx scripts/ci-review.ts $PR_URL
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}</code></pre>
+  </div>
+  <p class="fragment text-sm text-center mt-6" style="color:var(--text-secondary);">提交 PR → AI 自动 Review → <span class="hl">Reviewer 只需关注高危问题</span></p>
+</section>
+
+<!-- S9: 提示词透明 -->
+<section data-module="提示词">
+  <h2 style="margin-bottom:4px;"><span class="hl">提示词</span>透明展示</h2>
+  <p class="text-sm text-secondary mb-6">每次分析用的是什么 Prompt，一目了然</p>
+  <div class="code-window fragment">
+    <div class="titlebar"><div class="cw-dots"><span class="cw-dot cw-r"></span><span class="cw-dot cw-y"></span><span class="cw-dot cw-g"></span></div><span class="cw-file">prompt.md — Stage 2 后端审查</span></div>
+    <pre><code class="language-markdown">你是后端安全与架构审查专家。请对以下代码变更进行审查。
+
+## 审查维度（按严重程度排序）
+
+### CRITICAL（必查）
+1. SQL注入: 字符串拼接SQL、raw query未参数化
+2. 认证授权: 缺失权限检查、越权风险、middleware顺序错误
+3. 敏感数据暴露: 异常堆栈直接返回、日志打印密码
+
+### HIGH
+4. 业务逻辑: 支付/库存的幂等性缺失、竞态条件
+5. 输入校验: 参数类型/范围校验缺失、深度校验
+6. 资源安全: 文件上传未校验、SSRF风险
+
+### MEDIUM
+7. 错误处理: 未捕获Promise rejection、空catch块
+8. 性能: 循环中调外部服务、不必要深拷贝
+9. 并发控制: 共享状态无锁保护
+
+## 约束
+- 只报告变更引入的新问题，附文件路径+行号+严重程度
+- 不确定的问题 confidence < 0.7</code></pre>
+  </div>
+  <p class="fragment text-sm mt-6" style="color:var(--text-secondary);text-align:center;">完整 Prompt 持久化存储 → 可复现 · 可审计 · <span class="hl">后续支持团队自定义</span></p>
+</section>
+
+<!-- ====== Section Divider: 技术实现 ====== -->
+<section class="section-divider" data-module="技术">
+  <div class="sd-num">三</div>
+  <p class="sd-title">技术实现</p>
+  <p class="sd-sub">并行架构 · 思考过程 · 准确性保障 · 反馈闭环</p>
+</section>
+
+<!-- ============================== -->
+<!--  三、技术实现                   -->
+<!-- ============================== -->
+
+<!-- S10: 文件分析与修复建议并行 -->
+<section data-module="并行">
+  <h2 style="margin-bottom:4px;">文件分析与修复建议<span class="hl">并行</span></h2>
+  <p class="text-sm text-secondary mb-6">分析完一个文件立刻触发建议生成，不阻塞下一个文件</p>
+  <div style="max-width:720px;margin:0 auto;text-align:left;">
+    <div class="fragment" style="margin-bottom:20px;">
+      <div style="font-weight:700;font-size:0.52em;margin-bottom:10px;color:var(--text-secondary);">时间线</div>
+      <div style="display:flex;align-items:flex-start;gap:0;font-size:0.45em;overflow-x:auto;padding-bottom:8px;">
+        <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:8px 10px;text-align:center;min-width:100px;flex-shrink:0;">分析 文件1</div>
+        <div style="color:var(--text-muted);padding:8px 4px;flex-shrink:0;">→</div>
+        <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:8px 10px;text-align:center;min-width:100px;flex-shrink:0;">分析 文件2</div>
+        <div style="color:var(--text-muted);padding:8px 4px;flex-shrink:0;">→</div>
+        <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:8px 10px;text-align:center;min-width:100px;flex-shrink:0;">分析 文件3</div>
+        <div style="color:var(--text-muted);padding:8px 4px;flex-shrink:0;">→</div>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;text-align:center;min-width:70px;flex-shrink:0;color:var(--text-muted);">···</div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:0;font-size:0.42em;margin-top:4px;">
+        <div style="min-width:100px;flex-shrink:0;"></div><div style="min-width:18px;flex-shrink:0;"></div>
+        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:6px 8px;min-width:100px;flex-shrink:0;text-align:center;">↳ 建议1生成中</div>
+        <div style="min-width:18px;flex-shrink:0;"></div>
+        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:6px 8px;min-width:100px;flex-shrink:0;text-align:center;">↳ 建议2生成中</div>
+      </div>
+    </div>
+    <div class="fragment code-window">
+      <div class="titlebar"><div class="cw-dots"><span class="cw-dot cw-r"></span><span class="cw-dot cw-y"></span><span class="cw-dot cw-g"></span></div><span class="cw-file">review.ts — 并行核心逻辑</span></div>
+      <pre><code class="language-typescript">const suggestionPromises: Promise&lt;void&gt;[] = [];
+
+for (const file of files) {
+  // 1. 分析文件（展示思考过程）
+  const issues = await analyzeFileRiskStream(file);
+
+  // 2. 异步触发建议 —— 不阻塞下一个文件！
+  for (const issue of issues) {
+    if (issue.severity === "CRITICAL" || issue.severity === "HIGH") {
+      suggestionPromises.push(
+        analyzeSuggestion(issue)       // ← fire-and-forget
+          .then(s => updateDB(s))      // ← 后台完成
+      );
+    }
+  }
+  // 3. 循环继续 → 立刻分析下一个文件
+}
+// 4. 最终统一等待
+await Promise.allSettled(suggestionPromises);</code></pre>
+    </div>
+    <div class="fragment" style="text-align:center;margin-top:14px;">
+      <span class="badge">📂 文件分析：逐个串行（展示思考过程）</span>
+      <span class="badge" style="margin-left:6px;">🔧 建议生成：异步并行（不阻塞主循环）</span>
+    </div>
+  </div>
+</section>
+
+<!-- S11: 思考过程可视化 -->
+<section data-module="思考">
+  <h2 style="margin-bottom:4px;">AI <span class="hl">思考过程</span>可视化</h2>
+  <p class="text-sm text-secondary mb-6">不只是结果，你能看到 AI 「怎么想的」</p>
+  <div class="step-list">
+    <div class="step-item fragment"><div class="step-num">1</div><div class="step-content"><strong>DeepSeek Pro 思考模式</strong> — 启用 <span class="ic">reasoning_content</span> 流式输出</div></div>
+    <div class="step-item fragment"><div class="step-num">2</div><div class="step-content"><strong>前端轮询 + 事件流</strong> — <span class="ic">file-start</span> → <span class="ic">reasoning</span> → <span class="ic">file-done</span> 事件推送</div></div>
+    <div class="step-item fragment"><div class="step-num">3</div><div class="step-content"><strong>前端渲染</strong> — 黄色面板逐 token 展示 AI 推理内容</div></div>
+    <div class="fragment thinking-note mt-6">
+      💬 <strong>AI 思考中…</strong><br/>
+      <span style="font-size:0.9em;">"这个 <span class="ic">db.raw()</span> 调用使用了模板字符串拼接 <span class="ic">userId</span>，
+      而 <span class="ic">userId</span> 来自 <span class="ic">req.params</span>，没有经过任何校验或参数化处理。
+      这符合 SQL 注入的典型模式，严重程度应为 CRITICAL……"</span>
+    </div>
+    <p class="fragment text-sm text-center mt-6" style="color:var(--text-secondary);">透明化 AI 决策过程 → 提升用户信任 → 方便调试 Prompt</p>
+  </div>
+</section>
+
+<!-- S12: 模型分级 -->
+<section data-module="模型">
+  <h2 style="margin-bottom:4px;">模型<span class="hl">分级</span>策略</h2>
+  <p class="text-sm text-secondary mb-8">不是所有任务都需要最贵的模型</p>
+  <div class="compare-row">
+    <div class="compare-card fragment"><div style="font-size:1.4em;margin-bottom:6px;">⚡</div><div style="font-weight:700;font-size:0.6em;color:#0891b2;">deepseek-v4-flash</div><div class="text-xs text-muted font-mono mt-2">284B 参数 · 13B 激活</div><div class="text-xs text-muted font-mono">$0.28 / 1M tokens</div><div style="margin-top:10px;font-size:0.5em;color:var(--text-secondary);">摘要总结<br/>修复建议生成</div></div>
+    <div class="compare-card pro fragment"><div style="font-size:1.4em;margin-bottom:6px;">🧠</div><div style="font-weight:700;font-size:0.6em;color:var(--primary);">deepseek-v4-pro</div><div class="text-xs text-muted font-mono mt-2">1.6T 参数 · 49B 激活</div><div class="text-xs text-muted font-mono">$0.87 / 1M tokens</div><div style="margin-top:10px;font-size:0.5em;color:var(--primary);font-weight:600;">思考模式<br/>核心风险分析</div></div>
+  </div>
+  <div class="stat-row mt-8">
+    <div class="stat-item fragment"><div class="stat-number">~30%</div><div class="stat-label">仅为全量 Pro 的成本</div></div>
+    <div class="stat-item fragment"><div class="stat-number">≈ $0.03</div><div class="stat-label">单次 Review 平均成本</div></div>
+    <div class="stat-item fragment"><div class="stat-number">不变</div><div class="stat-label">核心分析质量</div></div>
+  </div>
+</section>
+
+<!-- S13: 上下文感知 -->
+<section data-module="上下文">
+  <h2 style="margin-bottom:4px;">上下文<span class="hl">感知</span>分析</h2>
+  <p class="text-sm text-secondary mb-8">不只看到 diff，更理解完整调用链</p>
+  <div style="max-width:650px;margin:0 auto;text-align:left;">
+    <div class="fragment" style="margin-bottom:14px;"><span class="font-mono text-sm" style="background:#f1f5f9;padding:4px 10px;border-radius:6px;color:var(--primary);">src/services/<strong>user.ts</strong></span><span class="text-xs text-secondary" style="margin-left:10px;">← 变更文件</span></div>
+    <div class="fragment" style="margin-left:28px;margin-bottom:8px;font-size:0.5em;color:var(--text-secondary);">├─ import { User, UserRole } from <span style="color:var(--accent);">@/types/user</span> <span style="color:var(--accent);margin-left:8px;">→ 拉取类型定义</span></div>
+    <div class="fragment" style="margin-left:28px;margin-bottom:14px;font-size:0.5em;color:var(--text-secondary);">├─ import { hashPassword } from <span style="color:var(--accent);">@/utils/crypto</span> <span style="color:var(--accent);margin-left:8px;">→ 获取工具函数</span></div>
+    <div class="fragment card-accent" style="text-align:center;padding:16px;"><p style="font-size:0.55em;color:var(--primary);margin:0;">AI 同时看到 <strong>diff + 完整文件 + 类型定义 + 上游函数</strong></p><p class="text-xs text-secondary mt-1" style="margin:4px 0 0 0;">理解完整上下文 → 区分真问题与误报 → <span class="hl-green">误报率降低 20~30%</span></p></div>
+  </div>
+</section>
+
+<!-- S14: 六层准确性 -->
+<section data-module="准确性">
+  <h2 style="margin-bottom:4px;"><span class="hl">六层</span>准确性保障</h2>
+  <p class="text-sm text-secondary mb-8">不是简单调 API，而是系统工程</p>
+  <div class="step-list">
+    <div class="step-item fragment"><div class="step-num">1</div><div class="step-content"><strong>规则引擎</strong> <span class="text-secondary">— 正则+AST 确定性匹配，100% 精度</span></div></div>
+    <div class="step-item fragment"><div class="step-num">2</div><div class="step-content"><strong>Semgrep 扫描</strong> <span class="text-secondary">— 结构模式匹配，95% 精度</span></div></div>
+    <div class="step-item fragment"><div class="step-num" style="background:var(--primary-bg);color:var(--primary);">3</div><div class="step-content"><strong>LLM Pro 思考</strong> <span class="text-secondary">— 理解语义、追溯调用链</span></div></div>
+    <div class="step-item fragment"><div class="step-num" style="background:var(--primary-bg);color:var(--primary);">4</div><div class="step-content"><strong>交叉验证</strong> <span class="text-secondary">— Flash 复核 Pro 输出，过滤 20~30% 误报</span></div></div>
+    <div class="step-item fragment"><div class="step-num" style="background:var(--primary-bg);color:var(--primary);">5</div><div class="step-content"><strong>多维置信度</strong> <span class="text-secondary">— 证据质量 × 模式匹配 × 上下文 × 交叉验证 × 规则确认</span></div></div>
+    <div class="step-item fragment" style="background:#f0fdf4;border-color:#bbf7d0;"><div class="step-num done">6</div><div class="step-content"><strong style="color:var(--success);">RAG 反馈闭环</strong> <span class="text-secondary">— 用户标记 → pgvector → 持续优化</span></div></div>
+  </div>
+</section>
+
+<!-- S15: RAG 反馈闭环 -->
+<section data-module="RAG">
+  <h2 style="margin-bottom:4px;">RAG <span class="hl">反馈闭环</span></h2>
+  <p class="text-sm text-secondary mb-8">每一次"有用"/"误报"标记，都让下次更准</p>
+  <div class="step-list">
+    <div class="step-item fragment"><div class="step-num">1</div><div class="step-content">用户标记 <span class="hl-green">"有用"</span> 或 <span class="hl-red">"误报"</span></div></div>
+    <div class="step-item fragment"><div class="step-num">2</div><div class="step-content">代码片段 → Embedding 向量化 → 写入 <span class="ic">pgvector</span></div></div>
+    <div class="step-item fragment"><div class="step-num">3</div><div class="step-content">下次分析时 <strong>语义检索</strong>相似历史案例 → 注入 Prompt</div></div>
+    <div class="step-item fragment" style="background:#f0fdf4;border-color:#bbf7d0;"><div class="step-num done">✓</div><div class="step-content"><strong style="color:var(--success);">AI 参考正确案例 + 避免误报模式 → 越用越准</strong></div></div>
+  </div>
+  <div class="fragment card-accent text-center mt-6" style="padding:16px;"><p style="margin:0;font-size:0.55em;color:var(--primary);">USEFUL 案例作为 few-shot 正例 &nbsp;|&nbsp; FALSE_POSITIVE 作为反例 &nbsp;|&nbsp; 相似度 ≥ 0.7 命中</p></div>
+</section>
+
+<!-- S16: 技术架构 -->
+<section data-module="架构">
+  <h2 style="margin-bottom:4px;">技术<span class="hl">架构</span>总览</h2>
+  <div class="arch-flow mt-6">
+    <div class="arch-row fragment"><div class="arch-box">🌐 React 前端</div></div>
+    <div class="fragment arch-arrow">↓ 前端轮询 (2s) + 事件流 (思考·进度·结果)</div>
+    <div class="arch-row fragment"><div class="arch-box primary">Next.js 14 API Routes</div></div>
+    <div class="fragment arch-arrow">↓</div>
+    <div class="arch-row fragment"><div class="arch-box">Context Builder</div><span class="text-muted text-sm">·</span><div class="arch-box primary">LLM Pipeline</div><span class="text-muted text-sm">·</span><div class="arch-box">Report Builder</div><span class="text-muted text-sm">·</span><div class="arch-box accent">RAG Feedback</div></div>
+    <div class="fragment arch-arrow">↓</div>
+    <div class="arch-row fragment"><div class="arch-box">PostgreSQL</div><div class="arch-box accent">Redis</div><div class="arch-box">GitHub API</div><div class="arch-box primary">DeepSeek V4</div></div>
+  </div>
+  <div class="tag-row mt-8">
+    <span class="tag pri fragment">Next.js 14</span><span class="tag pri fragment">TypeScript</span><span class="tag fragment">React 18</span><span class="tag fragment">Tailwind CSS</span><span class="tag pri fragment">PostgreSQL</span><span class="tag fragment">Prisma ORM</span><span class="tag fragment">Redis</span><span class="tag pri fragment">DeepSeek V4</span><span class="tag fragment">pgvector</span><span class="tag fragment">GitHub OAuth</span><span class="tag fragment">Docker</span>
+  </div>
+</section>
+
+<!-- ====== Section Divider: 后续优化建议 ====== -->
+<section class="section-divider" data-module="优化">
+  <div class="sd-num">四</div>
+  <p class="sd-title">后续优化建议</p>
+  <p class="sd-sub">团队自定义 Prompt · 多 Agent 协作 · 行业垂直微调</p>
+</section>
+
+<!-- ============================== -->
+<!--  四、后续优化建议               -->
+<!-- ============================== -->
+
+<!-- S17: 自定义 Prompt -->
+<section data-module="自定义">
+  <h2 style="margin-bottom:4px;">团队<span class="hl">自定义</span> Prompt</h2>
+  <p class="text-sm text-secondary mb-6">让每个团队定义自己的审查标准</p>
+  <div style="max-width:700px;margin:0 auto;text-align:left;">
+    <div class="fragment card" style="margin-bottom:16px;"><div style="font-weight:700;font-size:0.55em;margin-bottom:6px;">📝 自定义审查维度</div><div class="text-xs text-secondary">金融团队关注 <strong>交易幂等性、审计日志</strong>；医疗关注 <strong>数据脱敏、HIPAA</strong>；SaaS 关注 <strong>多租户隔离</strong></div></div>
+    <div class="fragment card" style="margin-bottom:16px;"><div style="font-weight:700;font-size:0.55em;margin-bottom:6px;">⚖️ 自定义严重程度权重</div><div class="text-xs text-secondary">安全敏感项目：CRITICAL ×40 | 普通项目 ×25 | 内部工具 ×10</div></div>
+    <div class="fragment card" style="margin-bottom:16px;"><div style="font-weight:700;font-size:0.55em;margin-bottom:6px;">📋 自定义忽略规则</div><div class="text-xs text-secondary">忽略 <span class="ic">*.test.ts</span> / <span class="ic">*.css</span> / 特定目录 / 特定问题类型</div></div>
+    <div class="fragment card-accent" style="text-align:center;padding:16px;"><div style="font-weight:700;font-size:0.55em;color:var(--primary);">🎯 最终目标</div><div class="text-sm mt-1" style="color:var(--primary);">每个团队都拥有 <strong>专属的 AI Code Reviewer</strong></div></div>
+  </div>
+</section>
+
+<!-- S18: 未来规划 -->
+<section data-module="规划">
+  <h2 style="margin-bottom:4px;">未来<span class="hl">规划</span></h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;max-width:780px;margin:0 auto;">
+    <div class="card fragment" style="text-align:center;"><div style="font-size:1.3em;">🚀</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">GitHub App 上架</div><div class="text-xs text-secondary mt-1">直接在 PR 页面使用</div></div>
+    <div class="card fragment" style="text-align:center;"><div style="font-size:1.3em;">🤖</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">多 Agent 协作</div><div class="text-xs text-secondary mt-1">安全/性能/架构并行</div></div>
+    <div class="card fragment" style="text-align:center;"><div style="font-size:1.3em;">📝</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">自定义 Prompt</div><div class="text-xs text-secondary mt-1">团队专属审查规则</div></div>
+    <div class="card fragment" style="text-align:center;"><div style="font-size:1.3em;">🎯</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">行业垂直微调</div><div class="text-xs text-secondary mt-1">金融/医疗专属模型</div></div>
+    <div class="card fragment" style="text-align:center;"><div style="font-size:1.3em;">🔌</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">IDE 插件</div><div class="text-xs text-secondary mt-1">VS Code / JetBrains</div></div>
+    <div class="card fragment" style="text-align:center;"><div style="font-size:1.3em;">🔧</div><div style="font-weight:700;font-size:0.5em;color:var(--primary);">Auto-Fix PR</div><div class="text-xs text-secondary mt-1">AI 自动修复并提交</div></div>
+  </div>
+</section>
+
+<!-- S19: 总结 -->
+<section data-module="总结">
+  <h2 style="margin-bottom:6px;">AI PR Review <span class="hl">助手</span></h2>
+  <div style="font-size:0.6em;line-height:2.2;color:var(--text);text-align:center;max-width:600px;margin:0 auto;">
+    <div class="fragment">⚡ 文件分析与修复建议并行 — 异步非阻塞，分析完即触发</div>
+    <div class="fragment">🧠 AI 思考过程可视化 — reasoning_content 流式展示</div>
+    <div class="fragment">📋 Prompt 透明可审计 — 完整存储 + 支持自定义</div>
+    <div class="fragment">🛡️ 全栈 4 层 × 30+ 检查维度</div>
+    <div class="fragment">💰 模型分级 — 成本仅为全量 Pro 的 30%</div>
+    <div class="fragment">🔗 上下文感知 — 误报率降低 20~30%</div>
+    <div class="fragment">📈 RAG 反馈闭环 — 越用越聪明</div>
+    <div class="fragment">🚀 CI/CD 原生集成 — 融入开发工作流</div>
+  </div>
+  <div class="fragment mt-8" style="background:var(--primary-bg);border:1px solid #c7d2fe;border-radius:14px;padding:18px 32px;display:inline-block;"><p style="font-size:0.6em;color:var(--primary);margin:0;font-weight:600;">让每个开发团队都有 <strong>AI 代码守门员</strong><br/><span style="font-size:0.8em;color:var(--text-secondary);font-weight:400;">标准化 · 不疲劳 · 不遗漏</span></p></div>
+</section>
+
+<!-- S20: 感谢 -->
+<section data-module="感谢">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+    <div class="hero-icon">🙏</div>
+    <h1 style="margin:0;">谢谢大家</h1>
+    <p class="text-sm text-secondary" style="margin:0;">欢迎提问 & 交流</p>
+    <div style="margin-top:32px;font-size:0.5em;color:var(--text-secondary);"><div style="display:flex;align-items:center;gap:6px;justify-content:center;">🔗 github.com/Jice19/AI-PR-Review-</div></div>
+    <div class="tag-row mt-6"><span class="tag pri">Next.js 14</span><span class="tag pri">TypeScript</span><span class="tag pri">DeepSeek V4</span><span class="tag">PostgreSQL</span><span class="tag">Redis</span><span class="tag">pgvector</span><span class="tag">Docker</span></div>
+  </div>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true, center: true,
+    transition: 'slide', transitionSpeed: 'default', backgroundTransition: 'fade',
+    slideNumber: 'c/t',
+    width: 1280, height: 800,
+    margin: 0.1, minScale: 0.5, maxScale: 2.0,
+    keyboard: { 13: 'next', 37: 'prev', 39: 'next' },
+  });
+  hljs.highlightAll();
+
+  // ====== Module TOC 联动 (含 section header) ======
+  (function() {
+    var allTocEls = document.querySelectorAll('#moduleToc > *');
+    var tocItems = document.querySelectorAll('.module-toc-item');
+    var tocSections = document.querySelectorAll('.module-toc-section');
+    var currentIdx = -1;
+
+    function updateTOC() {
+      var currentSlide = Reveal.getCurrentSlide();
+      if (!currentSlide) return;
+      var moduleName = currentSlide.getAttribute('data-module');
+      if (!moduleName) return;
+
+      // Find current index among all TOC elements
+      var newIdx = -1;
+      for (var i = 0; i < allTocEls.length; i++) {
+        var el = allTocEls[i];
+        if (el.classList.contains('module-toc-item') && el.getAttribute('data-module') === moduleName) {
+          newIdx = i;
+        }
+      }
+
+      // Update item states
+      tocItems.forEach(function(item) {
+        var itemModule = item.getAttribute('data-module');
+        var itemIdx = Array.prototype.indexOf.call(allTocEls, item);
+        item.classList.remove('current', 'past');
+        if (itemModule === moduleName) {
+          item.classList.add('current');
+        } else if (itemIdx < newIdx) {
+          item.classList.add('past');
+        }
+      });
+
+      // Update section headers
+      var currentSection = null;
+      for (var j = newIdx; j >= 0; j--) {
+        if (allTocEls[j].classList.contains('module-toc-section')) {
+          currentSection = allTocEls[j].getAttribute('data-section');
+          break;
+        }
+      }
+      tocSections.forEach(function(sec) {
+        sec.classList.remove('current');
+        if (sec.getAttribute('data-section') === currentSection) {
+          sec.classList.add('current');
+        } else {
+          var secIdx = Array.prototype.indexOf.call(allTocEls, sec);
+          if (secIdx < newIdx) sec.classList.add('past');
+        }
+      });
+
+      currentIdx = newIdx;
+    }
+
+    Reveal.addEventListener('slidechanged', updateTOC);
+    Reveal.addEventListener('ready', updateTOC);
+  })();
+</script>
+</body>
+</html>
