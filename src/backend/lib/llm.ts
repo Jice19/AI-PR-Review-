@@ -306,8 +306,118 @@ export async function callLLMStream<T>(
 }
 
 /**
- * 快速通道：Flash 非思考模式
+ * 流式调用 DeepSeek API（含 reasoning），分别回调思考过程和内容
  */
+export async function callFlashStreamWithReasoning<T>(
+  messages: { role: "system" | "user"; content: string }[],
+  options: {
+    audit?: { reviewId: string; stage: string };
+    maxTokens?: number;
+  },
+  onReasoning: (delta: string) => void,
+  onContent: (delta: string) => void
+): Promise<T> {
+  const { maxTokens = 8192, audit } = options;
+  const model = "deepseek-v4-flash";
+
+  const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
+  const startTime = Date.now();
+  console.log(`[LLM] ${model} 流式+reasoning 调用, prompt: ${totalChars} chars`);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    console.error(`[LLM] ${model} 超时 (${LLM_TIMEOUT_MS / 1000}s)，中止请求`);
+    controller.abort();
+  }, LLM_TIMEOUT_MS);
+
+  try {
+    const stream = await getClient().chat.completions.create(
+      {
+        model,
+        messages,
+        temperature: 0.1,
+        max_tokens: maxTokens,
+        stream: true,
+        extra_body: { thinking: { type: "enabled" } } as Record<string, unknown>,
+      },
+      { signal: controller.signal }
+    );
+
+    let fullContent = "";
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta;
+      if (!delta) continue;
+
+      // DeepSeek reasoning_content (思考过程)
+      const reasoningDelta = (delta as Record<string, unknown>)["reasoning_content"];
+      if (typeof reasoningDelta === "string" && reasoningDelta) {
+        onReasoning(reasoningDelta);
+      }
+
+      // 常规 content
+      if (delta.content) {
+        fullContent += delta.content;
+        onContent(delta.content);
+      }
+    }
+
+    clearTimeout(timer);
+    const durationMs = Date.now() - startTime;
+    console.log(`[LLM] ${model} 流式+reasoning 完成, 总长度: ${fullContent.length} chars`);
+
+    if (audit) {
+      writeAuditLog({
+        reviewId: audit.reviewId,
+        model,
+        stage: audit.stage,
+        promptChars: totalChars,
+        responseChars: fullContent.length,
+        durationMs,
+        success: true,
+      });
+    }
+
+    if (!fullContent) {
+      if (audit) {
+        writeAuditLog({
+          reviewId: audit.reviewId,
+          model,
+          stage: audit.stage,
+          promptChars: totalChars,
+          responseChars: 0,
+          durationMs,
+          success: false,
+          errorMsg: "empty stream+reasoning response",
+        });
+      }
+      throw new Error("LLM stream+reasoning returned empty response. 请增大 max_tokens。");
+    }
+
+    return parseLLMResponse<T>(fullContent);
+  } catch (error: unknown) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - startTime;
+    const errMsg = error instanceof Error ? error.message : String(error);
+
+    if (audit) {
+      writeAuditLog({
+        reviewId: audit.reviewId,
+        model,
+        stage: audit.stage,
+        promptChars: totalChars,
+        responseChars: 0,
+        durationMs,
+        success: false,
+        errorMsg: errMsg,
+      });
+    }
+
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error(`LLM 调用超时 (${LLM_TIMEOUT_MS / 1000}s): ${model}`);
+    }
+    throw error;
+  }
+}
 export async function callFlash<T>(
   messages: { role: "system" | "user"; content: string }[],
   maxTokensOrOptions?: number | { maxTokens?: number; audit?: { reviewId: string; stage: string } }

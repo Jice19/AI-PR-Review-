@@ -1,4 +1,4 @@
-import { callFlash, callLLMStream } from "@/backend/lib/llm";
+import { callFlash, callLLMStream, callFlashStreamWithReasoning } from "@/backend/lib/llm";
 import { formatFeedbackPrompt } from "@/backend/services/feedback-learner";
 import type { FeedbackExample } from "@/backend/services/feedback-learner";
 
@@ -239,6 +239,77 @@ ${relatedContext || "(无关联上下文)"}
       },
     ],
     { audit }
+  );
+
+  return result.issues || [];
+}
+
+/**
+ * 流式分析单个文件风险（含 reasoning 思考过程）
+ */
+export async function analyzeFileRiskStream(
+  file: ReviewContext["files"][0],
+  relatedContext: string,
+  audit: { reviewId: string; stage: string },
+  feedbackExamples: FeedbackExample[] | undefined,
+  onReasoning: (delta: string) => void
+): Promise<Issue[]> {
+  const prompt = LAYER_PROMPTS[file.layer] || BACKEND_PROMPT;
+
+  const maxContentLen = 8000;
+  const fullContent = file.fullContent.slice(0, maxContentLen);
+  const diff = file.diff.slice(0, maxContentLen);
+
+  const feedbackSection = feedbackExamples?.length
+    ? `\n## 历史反馈参考\n${formatFeedbackPrompt(feedbackExamples)}\n`
+    : "";
+
+  const result = await callFlashStreamWithReasoning<RiskOutput>(
+    [
+      {
+        role: "user",
+        content: `${prompt}
+${feedbackSection}
+## 文件信息
+- 路径: ${file.path}
+- 层级: ${file.layer}
+
+## Diff
+\`\`\`diff
+${diff || "(空 diff)"}
+\`\`\`
+
+## 完整文件内容（变更后的完整代码，用于理解上下文）
+\`\`\`
+${fullContent || "(无法获取完整内容)"}
+\`\`\`
+
+## 关联类型/接口/函数定义
+${relatedContext || "(无关联上下文)"}
+
+## 输出 JSON 格式（严格遵守）
+{
+  "issues": [
+    {
+      "filePath": "${file.path}",
+      "lineStart": 数字,
+      "lineEnd": 数字,
+      "layer": "${file.layer}",
+      "severity": "CRITICAL|HIGH|MEDIUM|LOW",
+      "category": "SQL_INJECTION|AUTH|DATA_EXPOSURE|XSS|N_PLUS_ONE|...",
+      "title": "简短标题",
+      "description": "详细问题描述",
+      "codeSnippet": "出错代码片段",
+      "confidence": 0.0-1.0,
+      "source": "llm"
+    }
+  ]
+}`,
+      },
+    ],
+    { audit, maxTokens: 8192 },
+    onReasoning,
+    (_delta) => { /* content token - 不需要展示，最终解析 JSON 即可 */ }
   );
 
   return result.issues || [];

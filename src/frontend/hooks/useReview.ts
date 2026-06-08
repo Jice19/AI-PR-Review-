@@ -65,6 +65,11 @@ export function useReviewStream(reviewId: string | undefined) {
   const [errorMsg, setErrorMsg] = useState("");
   const completeRef = useRef(false);
 
+  // 当前正在分析的文件
+  const [currentFile, setCurrentFile] = useState<{ filePath: string; layer: string } | null>(null);
+  // 当前文件的思考流内容
+  const [fileReasoning, setFileReasoning] = useState("");
+
   useEffect(() => {
     if (!reviewId) return;
     if (completeRef.current) return;
@@ -105,6 +110,16 @@ export function useReviewStream(reviewId: string | undefined) {
                   case "progress":
                     setProgress(parsed);
                     break;
+                  case "file-start":
+                    setCurrentFile(parsed);
+                    setFileReasoning("");
+                    break;
+                  case "reasoning":
+                    setFileReasoning((prev) => prev + parsed.content);
+                    break;
+                  case "file-done":
+                    // currentFile 保留供 UI 显示完成状态
+                    break;
                   case "complete":
                     setComplete(parsed);
                     completeRef.current = true;
@@ -128,5 +143,5 @@ export function useReviewStream(reviewId: string | undefined) {
     return () => controller.abort();
   }, [reviewId]);
 
-  return { streamText, streamPhase, progress, complete, errorMsg };
+  return { streamText, streamPhase, progress, complete, errorMsg, currentFile, fileReasoning };
 }

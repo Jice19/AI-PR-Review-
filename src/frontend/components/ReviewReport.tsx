@@ -29,6 +29,8 @@ interface ReviewReportProps {
   streamPhase?: string;
   errorMsg?: string;
   progress?: { analyzed: number; totalFiles: number; totalIssues: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
+  currentFile?: { filePath: string; layer: string } | null;
+  fileReasoning?: string;
 }
 
 function groupIssuesBySeverity(issues: Issue[]) {
@@ -135,7 +137,7 @@ function SeverityBar({ severityGroups }: { severityGroups: ReturnType<typeof gro
 
 // ========== Main Component ==========
 
-export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg, progress }: ReviewReportProps) {
+export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg, progress, currentFile, fileReasoning }: ReviewReportProps) {
   const [collapsedIssues, setCollapsedIssues] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
 
@@ -162,6 +164,7 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
     }
   };
   const issueFeedRef = useRef<HTMLDivElement>(null);
+  const reasoningRef = useRef<HTMLDivElement>(null);
 
   const isCompleted = review.status === "COMPLETED";
   const isRunning = !isCompleted && review.status !== "FAILED";
@@ -176,6 +179,13 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
       issueFeedRef.current.scrollTop = issueFeedRef.current.scrollHeight;
     }
   }, [rawIssues.length, isRunning]);
+
+  // Auto-scroll reasoning panel to bottom as new tokens arrive
+  useEffect(() => {
+    if (reasoningRef.current && fileReasoning) {
+      reasoningRef.current.scrollTop = reasoningRef.current.scrollHeight;
+    }
+  }, [fileReasoning]);
 
   // ====== COMPLETED: Report view ======
   if (isCompleted) {
@@ -417,12 +427,39 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
           {/* Issue feed */}
           <div ref={issueFeedRef} className="flex-1 overflow-y-auto p-5">
             {!hasIssues && phase === "ANALYZING" && (
-              <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground justify-center">
-                <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                逐文件扫描风险中...
+              <div className="p-4 space-y-3">
+                {/* 当前文件指示 */}
+                {currentFile && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
+                    <span className="text-muted-foreground">正在分析:</span>
+                    <span className="font-mono font-medium">{currentFile.filePath}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{currentFile.layer}</span>
+                  </div>
+                )}
+                {/* 思考过程流 */}
+                {fileReasoning ? (
+                  <div className="rounded-lg bg-amber-50/50 border border-amber-200/50 p-4">
+                    <div className="mb-2 flex items-center gap-1.5">
+                      <span className="text-xs">🧠</span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">
+                        AI 思考过程
+                      </span>
+                    </div>
+                    <div ref={reasoningRef} className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground max-h-80 overflow-y-auto">
+                      {fileReasoning}
+                      <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-amber-500 align-middle" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 py-4 text-sm text-muted-foreground justify-center">
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    逐文件扫描风险中...
+                  </div>
+                )}
               </div>
             )}
 

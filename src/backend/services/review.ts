@@ -162,7 +162,7 @@ export async function analyzePRInBackground(
   // 延迟导入避免循环依赖
   const { GitHubService } = await import("@/backend/lib/github");
   const { ContextBuilder } = await import("@/backend/services/context");
-  const { analyzeSummaryStream, analyzeFileRisk, analyzeSuggestion, calculateScore } = await import("@/backend/services/analyzer");
+  const { analyzeSummaryStream, analyzeFileRiskStream, analyzeSuggestion, calculateScore } = await import("@/backend/services/analyzer");
 
   try {
     // 清空旧数据（增量保存需要干净起点）
@@ -218,26 +218,37 @@ export async function analyzePRInBackground(
     );
     console.log(`[Analysis:${reviewId}] 总结完成`);
 
-    // 2b: 文件风险分析（分批并行，每批完成后增量保存）
+    // 2b: 文件风险分析（逐个串行，以便前端展示连贯的思考流）
     const allIssues: Issue[] = [];
-    const batchSize = 10;
 
-    for (let i = 0; i < context.files.length; i += batchSize) {
-      const batch = context.files.slice(i, i + batchSize);
-      const batchResults = await Promise.all(
-        batch.map((file) => {
-          const related = (context.relatedFiles[file.path] || [])
-            .map((r) => `// ${r.path}\n${r.content.slice(0, 3000)}`)
-            .join("\n\n");
-          return analyzeFileRisk(file, related, { reviewId, stage: "file-risk" }, hasRag ? ragResults : undefined);
-        })
+    for (let i = 0; i < context.files.length; i++) {
+      const file = context.files[i];
+
+      // 通知前端开始分析当前文件
+      emitSSE(reviewId, "file-start", { filePath: file.path, layer: file.layer });
+
+      // 流式分析，reasoning 转发到前端
+      const related = (context.relatedFiles[file.path] || [])
+        .map((r) => `// ${r.path}\n${r.content.slice(0, 3000)}`)
+        .join("\n\n");
+      const fileIssues = await analyzeFileRiskStream(
+        file, related, { reviewId, stage: "file-risk" },
+        hasRag ? ragResults : undefined,
+        (reasoningDelta) => {
+          emitSSE(reviewId, "reasoning", { content: reasoningDelta });
+        }
       );
-      const batchIssues = batchResults.flat();
-      allIssues.push(...batchIssues);
 
-      // 增量保存：发现问题立即入库，前端轮询立即可见
-      if (batchIssues.length > 0) {
-        await saveIssues(reviewId, batchIssues.map((issue) => ({
+      // 文件分析完成
+      emitSSE(reviewId, "file-done", {
+        filePath: file.path,
+        issuesFound: fileIssues.length,
+      });
+
+      // 增量保存
+      allIssues.push(...fileIssues);
+      if (fileIssues.length > 0) {
+        await saveIssues(reviewId, fileIssues.map((issue) => ({
           filePath: issue.filePath,
           lineStart: issue.lineStart,
           lineEnd: issue.lineEnd,
@@ -252,13 +263,13 @@ export async function analyzePRInBackground(
         })));
       }
 
-      // 心跳：每批完成后更新 updatedAt，防止被卡住检测误判为 FAILED
+      // 心跳
       await prisma.review.update({
         where: { id: reviewId },
         data: { status: "ANALYZING" },
       }).catch(() => {});
 
-      const analyzed = Math.min(i + batchSize, totalFiles);
+      const analyzed = i + 1;
       emitSSE(reviewId, "progress", {
         analyzed,
         totalFiles,
