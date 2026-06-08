@@ -65,10 +65,12 @@ export function useReviewStream(reviewId: string | undefined) {
   const [errorMsg, setErrorMsg] = useState("");
   const completeRef = useRef(false);
 
-  // 当前正在分析的文件
-  const [currentFile, setCurrentFile] = useState<{ filePath: string; layer: string } | null>(null);
-  // 当前文件的思考流内容
-  const [fileReasoning, setFileReasoning] = useState("");
+  // 当前正在分析的文件列表
+  const [activeFiles, setActiveFiles] = useState<{ filePath: string; layer: string }[]>([]);
+  // 每个文件的思考流内容
+  const [fileReasonings, setFileReasonings] = useState<Record<string, string>>({});
+  // 已完成分析的文件
+  const [completedFiles, setCompletedFiles] = useState<{ filePath: string; layer: string; issuesFound: number }[]>([]);
 
   useEffect(() => {
     if (!reviewId) return;
@@ -111,14 +113,18 @@ export function useReviewStream(reviewId: string | undefined) {
                     setProgress((prev) => ({ ...prev, ...parsed }));
                     break;
                   case "file-start":
-                    setCurrentFile(parsed);
-                    setFileReasoning("");
+                    setActiveFiles((prev) => [...prev, parsed]);
+                    setFileReasonings((prev) => ({ ...prev, [parsed.filePath]: "" }));
                     break;
                   case "reasoning":
-                    setFileReasoning((prev) => prev + parsed.content);
+                    setFileReasonings((prev) => ({
+                      ...prev,
+                      [parsed.filePath]: (prev[parsed.filePath] || "") + parsed.content,
+                    }));
                     break;
                   case "file-done":
-                    // currentFile 保留供 UI 显示完成状态
+                    setActiveFiles((prev) => prev.filter((f) => f.filePath !== parsed.filePath));
+                    setCompletedFiles((prev) => [...prev, parsed]);
                     break;
                   case "complete":
                     setComplete(parsed);
@@ -143,5 +149,5 @@ export function useReviewStream(reviewId: string | undefined) {
     return () => controller.abort();
   }, [reviewId]);
 
-  return { streamText, streamPhase, progress, complete, errorMsg, currentFile, fileReasoning };
+  return { streamText, streamPhase, progress, complete, errorMsg, activeFiles, fileReasonings, completedFiles };
 }

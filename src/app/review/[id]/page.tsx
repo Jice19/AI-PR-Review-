@@ -8,7 +8,7 @@ export default function ReviewPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { review, error } = useReview(id);
-  const { streamText, streamPhase, progress, errorMsg, currentFile, fileReasoning } = useReviewStream(id);
+  const { streamText, streamPhase, progress, errorMsg, activeFiles, fileReasonings, completedFiles } = useReviewStream(id);
 
   if (error) {
     return (
@@ -28,8 +28,9 @@ export default function ReviewPage() {
       streamPhase={streamPhase}
       progress={progress}
       errorMsg={errorMsg}
-      currentFile={currentFile}
-      fileReasoning={fileReasoning}
+      activeFiles={activeFiles}
+      fileReasonings={fileReasonings}
+      completedFiles={completedFiles}
     />
   );
 }

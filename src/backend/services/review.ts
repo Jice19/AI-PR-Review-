@@ -218,118 +218,88 @@ export async function analyzePRInBackground(
     );
     console.log(`[Analysis:${reviewId}] 总结完成`);
 
-    // 2b: 文件风险分析（逐个串行，以便前端展示连贯的思考流）
-    //     修复建议在分析完每个文件后异步触发，不阻塞下一个文件的分析
-    const allIssues: Issue[] = [];
-    const suggestionPromises: Promise<void>[] = [];
+    // 2b: 文件风险分析（全量并行，每文件完成即保存+发进度）
     let suggestionTotal = 0;
     let suggestionDone = 0;
     let suggestionErrors = 0;
+    let analyzedCount = 0;
+    const allIssues: Issue[] = [];
+    const suggestionPromises: Promise<void>[] = [];
 
-    for (let i = 0; i < context.files.length; i++) {
-      const file = context.files[i];
+    await Promise.all(
+      context.files.map(async (file) => {
+        emitSSE(reviewId, "file-start", { filePath: file.path, layer: file.layer });
 
-      // 通知前端开始分析当前文件
-      emitSSE(reviewId, "file-start", { filePath: file.path, layer: file.layer });
+        const related = (context.relatedFiles[file.path] || [])
+          .map((r) => `// ${r.path}\n${r.content.slice(0, 3000)}`)
+          .join("\n\n");
+        const fileIssues = await analyzeFileRiskStream(
+          file, related, { reviewId, stage: "file-risk" },
+          hasRag ? ragResults : undefined,
+          (reasoningDelta) => {
+            emitSSE(reviewId, "reasoning", { filePath: file.path, content: reasoningDelta });
+          }
+        );
 
-      // 流式分析，reasoning 转发到前端
-      const related = (context.relatedFiles[file.path] || [])
-        .map((r) => `// ${r.path}\n${r.content.slice(0, 3000)}`)
-        .join("\n\n");
-      const fileIssues = await analyzeFileRiskStream(
-        file, related, { reviewId, stage: "file-risk" },
-        hasRag ? ragResults : undefined,
-        (reasoningDelta) => {
-          emitSSE(reviewId, "reasoning", { content: reasoningDelta });
+        emitSSE(reviewId, "file-done", { filePath: file.path, issuesFound: fileIssues.length });
+
+        // 增量保存 + 发进度
+        allIssues.push(...fileIssues);
+        if (fileIssues.length > 0) {
+          await saveIssues(reviewId, fileIssues.map((issue) => ({
+            filePath: issue.filePath, lineStart: issue.lineStart, lineEnd: issue.lineEnd,
+            layer: issue.layer, severity: issue.severity, category: issue.category,
+            title: issue.title, description: issue.description, codeSnippet: issue.codeSnippet,
+            confidence: issue.confidence, source: issue.source,
+          })));
         }
-      );
 
-      // 文件分析完成
-      emitSSE(reviewId, "file-done", {
-        filePath: file.path,
-        issuesFound: fileIssues.length,
-      });
-
-      // 增量保存
-      allIssues.push(...fileIssues);
-      if (fileIssues.length > 0) {
-        await saveIssues(reviewId, fileIssues.map((issue) => ({
-          filePath: issue.filePath,
-          lineStart: issue.lineStart,
-          lineEnd: issue.lineEnd,
-          layer: issue.layer,
-          severity: issue.severity,
-          category: issue.category,
-          title: issue.title,
-          description: issue.description,
-          codeSnippet: issue.codeSnippet,
-          confidence: issue.confidence,
-          source: issue.source,
-        })));
-      }
-
-      // 异步触发 HIGH/CRITICAL 问题的修复建议（不阻塞主循环）
-      for (const issue of fileIssues) {
-        if (issue.severity === "CRITICAL" || issue.severity === "HIGH") {
-          suggestionTotal++;
-          const fullContent =
-            context.files.find((f) => f.path === issue.filePath)?.fullContent || "";
-          suggestionPromises.push(
-            analyzeSuggestion(
-              issue,
-              { codeSnippet: issue.codeSnippet, fullContent },
-              { reviewId, stage: "suggestion" }
-            )
-              .then(async (suggestion) => {
-                if (suggestion) {
-                  issue.suggestion = suggestion as Suggestion | undefined;
-                  await prisma.reviewIssue.updateMany({
-                    where: {
-                      reviewId,
-                      filePath: issue.filePath,
-                      lineStart: issue.lineStart,
-                      title: issue.title,
-                    },
-                    data: {
-                      suggestion: suggestion as unknown as Prisma.InputJsonValue,
-                    },
-                  });
-                }
-              })
-              .catch((err) => {
-                suggestionErrors++;
-                console.error(
-                  `[Analysis:${reviewId}] 建议生成失败:`,
-                  err instanceof Error ? err.message : err
-                );
-              })
-              .finally(() => {
-                suggestionDone++;
-                emitSSE(reviewId, "progress", {
-                  suggestionCurrent: suggestionDone,
-                  suggestionTotal,
-                });
-              })
-          );
+        // 异步触发修复建议
+        for (const issue of fileIssues) {
+          if (issue.severity === "CRITICAL" || issue.severity === "HIGH") {
+            suggestionTotal++;
+            const fullContent =
+              context.files.find((f) => f.path === issue.filePath)?.fullContent || "";
+            suggestionPromises.push(
+              analyzeSuggestion(
+                issue, { codeSnippet: issue.codeSnippet, fullContent },
+                { reviewId, stage: "suggestion" }
+              )
+                .then(async (suggestion) => {
+                  if (suggestion) {
+                    issue.suggestion = suggestion as Suggestion | undefined;
+                    await prisma.reviewIssue.updateMany({
+                      where: { reviewId, filePath: issue.filePath, lineStart: issue.lineStart, title: issue.title },
+                      data: { suggestion: suggestion as unknown as Prisma.InputJsonValue },
+                    });
+                  }
+                })
+                .catch((err) => {
+                  suggestionErrors++;
+                  console.error(`[Analysis:${reviewId}] 建议生成失败:`, err instanceof Error ? err.message : err);
+                })
+                .finally(() => {
+                  suggestionDone++;
+                  emitSSE(reviewId, "progress", { suggestionCurrent: suggestionDone, suggestionTotal });
+                })
+            );
+          }
         }
-      }
 
-      // 心跳
-      await prisma.review.update({
-        where: { id: reviewId },
-        data: { status: "ANALYZING" },
-      }).catch(() => {});
+        analyzedCount++;
+        emitSSE(reviewId, "progress", {
+          analyzed: analyzedCount, totalFiles, totalIssues: allIssues.length,
+          suggestionCurrent: suggestionDone, suggestionTotal,
+        });
+        console.log(`[Analysis:${reviewId}] 完成: ${analyzedCount}/${totalFiles} ${file.path}, issues: ${fileIssues.length}`);
+      })
+    );
 
-      const analyzed = i + 1;
-      emitSSE(reviewId, "progress", {
-        analyzed,
-        totalFiles,
-        totalIssues: allIssues.length,
-        suggestionCurrent: suggestionDone,
-        suggestionTotal,
-      });
-      console.log(`[Analysis:${reviewId}] 文件分析进度: ${analyzed}/${totalFiles}, 已发现 ${allIssues.length} 个问题 (建议: ${suggestionDone}/${suggestionTotal})`);
-    }
+    // 心跳
+    await prisma.review.update({
+      where: { id: reviewId },
+      data: { status: "ANALYZING" },
+    }).catch(() => {});
 
     const issues = allIssues;
     console.log(`[Analysis:${reviewId}] 文件分析完成: ${issues.length} issues`);

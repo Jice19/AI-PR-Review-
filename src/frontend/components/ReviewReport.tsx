@@ -29,8 +29,9 @@ interface ReviewReportProps {
   streamPhase?: string;
   errorMsg?: string;
   progress?: { analyzed?: number; totalFiles?: number; totalIssues?: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
-  currentFile?: { filePath: string; layer: string } | null;
-  fileReasoning?: string;
+  activeFiles?: { filePath: string; layer: string }[];
+  fileReasonings?: Record<string, string>;
+  completedFiles?: { filePath: string; layer: string; issuesFound: number }[];
 }
 
 function groupIssuesBySeverity(issues: Issue[]) {
@@ -170,9 +171,30 @@ function SeverityBar({ severityGroups }: { severityGroups: ReturnType<typeof gro
 
 // ========== Main Component ==========
 
-export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg, progress, currentFile, fileReasoning }: ReviewReportProps) {
+export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg, progress, activeFiles, fileReasonings, completedFiles }: ReviewReportProps) {
   const [collapsedIssues, setCollapsedIssues] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const reasoningRef = useRef<HTMLDivElement>(null);
+
+  // 自动选中最新文件，文件完成后切换到其他活跃文件
+  useEffect(() => {
+    if (!activeFiles || activeFiles.length === 0) {
+      if (selectedFilePath && !activeFiles?.length) setSelectedFilePath(null);
+      return;
+    }
+    if (!selectedFilePath || !activeFiles.find(f => f.filePath === selectedFilePath)) {
+      setSelectedFilePath(activeFiles[activeFiles.length - 1].filePath);
+    }
+  }, [activeFiles, selectedFilePath]);
+
+  // reasoning 面板自动滚到底部
+  const activeReasoning = (selectedFilePath && fileReasonings?.[selectedFilePath]) || "";
+  useEffect(() => {
+    if (reasoningRef.current && activeReasoning) {
+      reasoningRef.current.scrollTop = reasoningRef.current.scrollHeight;
+    }
+  }, [activeReasoning]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -197,7 +219,6 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
     }
   };
   const issueFeedRef = useRef<HTMLDivElement>(null);
-  const reasoningRef = useRef<HTMLDivElement>(null);
 
   const isCompleted = review.status === "COMPLETED";
   const isRunning = !isCompleted && review.status !== "FAILED";
@@ -212,13 +233,6 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
       issueFeedRef.current.scrollTop = issueFeedRef.current.scrollHeight;
     }
   }, [rawIssues.length, isRunning]);
-
-  // Auto-scroll reasoning panel to bottom as new tokens arrive
-  useEffect(() => {
-    if (reasoningRef.current && fileReasoning) {
-      reasoningRef.current.scrollTop = reasoningRef.current.scrollHeight;
-    }
-  }, [fileReasoning]);
 
   // ====== COMPLETED: Report view ======
   if (isCompleted) {
@@ -459,43 +473,82 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
 
           {/* Issue feed */}
           <div ref={issueFeedRef} className="flex-1 overflow-y-auto p-5">
-            {!hasIssues && phase === "ANALYZING" && (
-              <div className="p-4 space-y-3">
-                {/* 当前文件指示 */}
-                {currentFile && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-                    <span className="text-muted-foreground">正在分析:</span>
-                    <span className="font-mono font-medium">{currentFile.filePath}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{currentFile.layer}</span>
+            {/* 文件分析：总览 + 选中文件 reasoning */}
+            {phase === "ANALYZING" && (activeFiles && activeFiles.length > 0 || completedFiles && completedFiles.length > 0) && (
+              <div className="mb-4 rounded-lg border border-border/40 bg-card overflow-hidden">
+                {/* === 总览：所有文件 compact badges === */}
+                <div className="px-3 py-2 bg-muted/20 border-b border-border/20">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {/* 活跃文件 */}
+                    {activeFiles?.map((f) => (
+                      <button
+                        key={f.filePath}
+                        onClick={() => setSelectedFilePath(f.filePath)}
+                        className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition-colors ${
+                          f.filePath === selectedFilePath
+                            ? "bg-indigo-100 text-indigo-700 font-medium"
+                            : "bg-indigo-50/50 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                        <span className="font-mono max-w-[100px] truncate">{f.filePath.split("/").pop()}</span>
+                      </button>
+                    ))}
+                    {/* 已完成文件 */}
+                    {completedFiles?.map((f) => (
+                      <button
+                        key={f.filePath}
+                        onClick={() => setSelectedFilePath(f.filePath)}
+                        className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition-colors ${
+                          f.filePath === selectedFilePath
+                            ? "bg-emerald-100 text-emerald-700 font-medium"
+                            : "bg-emerald-50/50 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="font-mono max-w-[100px] truncate">{f.filePath.split("/").pop()}</span>
+                        {f.issuesFound > 0 && (
+                          <span className="text-[10px] text-red-500">{f.issuesFound}</span>
+                        )}
+                      </button>
+                    ))}
+                    <span className="ml-auto text-[10px] text-muted-foreground shrink-0">
+                      {progress?.analyzed}/{progress?.totalFiles}
+                    </span>
                   </div>
-                )}
-                {/* 思考过程流 */}
-                {fileReasoning ? (
-                  <div className="rounded-lg bg-amber-50/50 border border-amber-200/50 p-4">
-                    <div className="mb-2 flex items-center gap-1.5">
-                      <span className="text-xs">🧠</span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">
-                        AI 思考过程
-                      </span>
-                    </div>
-                    <div ref={reasoningRef} className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground max-h-80 overflow-y-auto">
-                      {fileReasoning}
-                      <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-amber-500 align-middle" />
-                    </div>
+                </div>
+
+                {/* === Tab 内容：选中文件的 reasoning === */}
+                {selectedFilePath && fileReasonings?.[selectedFilePath] != null && (
+                <div className="p-3">
+                  <div className="mb-1.5 flex items-center gap-1.5">
+                    <span className="text-xs">🧠</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">思考中</span>
+                    <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[300px]">
+                      {selectedFilePath}
+                    </span>
                   </div>
-                ) : (
-                  <div className="flex items-center gap-3 py-4 text-sm text-muted-foreground justify-center">
-                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    逐文件扫描风险中...
+                  <div ref={reasoningRef} className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground max-h-56 overflow-y-auto">
+                    {activeReasoning || "等待推理..."}
+                    <span className="ml-0.5 inline-block h-3 w-0.5 animate-pulse bg-amber-500 align-middle" />
                   </div>
+                </div>
                 )}
               </div>
             )}
 
+            {/* 等待第一个文件开始分析 */}
+            {phase === "ANALYZING" && (!activeFiles || activeFiles.length === 0) && !hasIssues && (
+              <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground justify-center">
+                <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                逐文件扫描风险中...
+              </div>
+            )}
+
+            {/* 发现的问题 */}
             {hasIssues && (
               <div className="space-y-3 stagger">
                 {allIssuesFlat.map((issue, i) => {
