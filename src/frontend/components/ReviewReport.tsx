@@ -43,47 +43,83 @@ function groupIssuesBySeverity(issues: Issue[]) {
   return SEVERITY_ORDER.filter((s) => groups[s]).map((s) => ({ severity: s, issues: groups[s] }));
 }
 
-// ========== Step Indicator (compact single-line) ==========
+
+
+
+// ========== Step Indicator (two-segment: fetch → analyze+suggest in parallel) ==========
 
 function StepBar({ phase, progress }: { phase: string; progress: ReviewReportProps["progress"] }) {
-  const steps = ["FETCHING", "ANALYZING", "SUGGESTING"];
-  const labels = ["获取代码", "AI 分析", "生成建议"];
-  const currentIdx = steps.indexOf(phase);
+  const currentIdx = ["FETCHING", "ANALYZING", "SUGGESTING"].indexOf(phase);
+  const hasSuggestions = (progress?.suggestionTotal ?? 0) > 0;
+
+  // ---- segment 1: fetch ----
+  const fetchDone = currentIdx > 0;
+  const fetchActive = currentIdx === 0;
+  const StepIcon = ({ done, active }: { done: boolean; active: boolean }) => (
+    <span
+      className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
+        done ? "bg-emerald-100 text-emerald-600"
+        : active ? "bg-indigo-500 text-white"
+        : "bg-muted text-muted-foreground"
+      }`}
+    >
+      {done ? "✓" : active ? (
+        <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+        </svg>
+      ) : "?" }
+    </span>
+  );
 
   return (
-    <div className="flex items-center gap-2">
-      {steps.map((s, i) => {
-        const done = i < currentIdx;
-        const active = i === currentIdx;
-        return (
-          <div key={s} className="flex items-center gap-1.5">
-            <span
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
-                done ? "bg-emerald-100 text-emerald-600"
-                : active ? "bg-indigo-500 text-white"
-                : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {done ? "✓" : active ? (
-                <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-              ) : i + 1}
-            </span>
-            <span className={`text-xs ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
-              {labels[i]}
-            </span>
-            {i < 2 && <span className="text-muted-foreground/30 text-xs">·</span>}
-          </div>
-        );
-      })}
-      {/* progress stats on the right */}
+    <div className="flex items-center gap-3">
+      {/* Segment 1: 获取代码 */}
+      <div className="flex items-center gap-1.5">
+        <StepIcon done={fetchDone} active={fetchActive} />
+        <span className={`text-xs ${fetchActive ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+          获取代码
+        </span>
+      </div>
+
+      {/* Separator */}
+      <span className="text-muted-foreground/20">│</span>
+
+      {/* Segment 2: 分析 + 建议 (parallel) */}
+      <div className="flex items-center gap-3">
+        {/* 分析 */}
+        <div className="flex items-center gap-1.5">
+          <StepIcon done={false} active={currentIdx >= 1} />
+          <span className={`text-xs ${currentIdx >= 1 ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+            分析
+          </span>
+        </div>
+        {/* 建议 — parallel with 分析 */}
+        <div className={`flex items-center gap-1.5 ${currentIdx >= 1 && hasSuggestions ? "" : "opacity-40"}`}>
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
+              currentIdx >= 1 && hasSuggestions ? "bg-amber-500 text-white" : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {currentIdx >= 1 && hasSuggestions ? (
+              <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+            ) : "3"}
+          </span>
+          <span className={`text-xs ${currentIdx >= 1 && hasSuggestions ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+            建议
+          </span>
+        </div>
+      </div>
+
+      {/* Stats on the right */}
       {progress && phase === "ANALYZING" && (
         <span className="ml-auto text-xs text-muted-foreground">
           {progress.analyzed != null && <>{progress.analyzed}/{progress.totalFiles} 文件</>}
           {progress.totalIssues != null && <> · {progress.totalIssues} 问题</>}
-          {(progress.suggestionTotal ?? 0) > 0 && <> · 建议 {progress.suggestionCurrent ?? 0}/{progress.suggestionTotal}</>}
+          {hasSuggestions && <> · 建议 {progress.suggestionCurrent ?? 0}/{progress.suggestionTotal}</>}
         </span>
       )}
     </div>
@@ -501,9 +537,17 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
                     </svg>
                     {phase === "SUGGESTING"
                       ? "生成修复建议中..."
-                      : (progress?.suggestionTotal ?? 0) > 0
-                        ? "扫描更多文件 + 生成建议中..."
-                        : "扫描更多文件中..."}
+                      : "扫描更多文件中..."}
+                    {(progress?.suggestionTotal ?? 0) > 0 && phase !== "SUGGESTING" && (
+                      <>
+                        <span className="text-muted-foreground/30">·</span>
+                        <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        生成建议中...
+                      </>
+                    )}
                   </div>
                 )}
               </div>
