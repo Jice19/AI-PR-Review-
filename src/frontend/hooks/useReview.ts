@@ -97,7 +97,7 @@ export function useReviewStream(reviewId: string | undefined) {
                 const parsed = JSON.parse(data);
                 switch (currentEvent) {
                   case "phase":
-                    setStreamPhase(parsed.label || parsed.phase);
+                    setStreamPhase(parsed.phase || parsed.label);
                     break;
                   case "token":
                     setStreamText((prev) => prev + parsed.content);

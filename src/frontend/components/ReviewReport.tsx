@@ -26,6 +26,7 @@ interface ReviewReportProps {
   review: ReviewReportType;
   onBack: () => void;
   streamText?: string;
+  streamPhase?: string;
   errorMsg?: string;
   progress?: { analyzed: number; totalFiles: number; totalIssues: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
 }
@@ -134,7 +135,7 @@ function SeverityBar({ severityGroups }: { severityGroups: ReturnType<typeof gro
 
 // ========== Main Component ==========
 
-export function ReviewReport({ review, onBack, streamText, errorMsg, progress }: ReviewReportProps) {
+export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg, progress }: ReviewReportProps) {
   const [collapsedIssues, setCollapsedIssues] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
 
@@ -334,7 +335,7 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
   }
 
   // ====== RUNNING: Live analysis dashboard ======
-  const phase = review.status;
+  const phase = streamPhase || review.status;
   const hasSummary = !!streamText;
   const hasIssues = allIssuesFlat.length > 0;
 

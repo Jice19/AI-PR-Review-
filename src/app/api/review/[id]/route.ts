@@ -29,17 +29,21 @@ export async function GET(
       return NextResponse.json({ error: "无权访问" }, { status: 403 });
     }
 
-    // 检测卡住的 Review（ANALYZING/FETCHING 超过 5 分钟 → 标记为 FAILED）
-    const STUCK_TIMEOUT_MS = 5 * 60 * 1000;
+    // 检测卡住的 Review（超过 15 分钟没有任何 DB 更新 → 标记为 FAILED）
+    // 使用 updatedAt：分析过程中会持续更新该字段（状态变更 + 每批心跳）
+    const STUCK_TIMEOUT_MS = 15 * 60 * 1000;
     const isRunning = review.status === "ANALYZING" || review.status === "FETCHING";
-    const elapsed = Date.now() - new Date(review.createdAt).getTime();
-    const isStuck = isRunning && elapsed > STUCK_TIMEOUT_MS;
-    console.log(`[GET /api/review/${params.id}] isRunning: ${isRunning}, elapsed: ${elapsed}ms, isStuck: ${isStuck}`);
+    const sinceLastUpdate = Date.now() - new Date(review.updatedAt).getTime();
+    // 如果已经有 issue 入库，说明分析确实在跑，给更长宽限期
+    const hasProgress = (review.issues?.length ?? 0) > 0;
+    const effectiveTimeout = hasProgress ? STUCK_TIMEOUT_MS * 2 : STUCK_TIMEOUT_MS;
+    const isStuck = isRunning && sinceLastUpdate > effectiveTimeout;
+    console.log(`[GET /api/review/${params.id}] isRunning: ${isRunning}, sinceLastUpdate: ${sinceLastUpdate}ms, hasProgress: ${hasProgress}, isStuck: ${isStuck}`);
 
     if (isStuck) {
       await updateReviewStatus(params.id, "FAILED");
       review.status = "FAILED";
-      console.log(`[GET /api/review/${params.id}] 标记为 FAILED（卡住超过 5 分钟）`);
+      console.log(`[GET /api/review/${params.id}] 标记为 FAILED（超过 ${effectiveTimeout / 60000} 分钟无更新）`);
     }
 
     console.log(`[GET /api/review/${params.id}] 返回数据, issues: ${review.issues?.length || 0}`);
