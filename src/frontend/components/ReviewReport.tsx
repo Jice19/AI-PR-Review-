@@ -28,7 +28,7 @@ interface ReviewReportProps {
   streamText?: string;
   streamPhase?: string;
   errorMsg?: string;
-  progress?: { analyzed: number; totalFiles: number; totalIssues: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
+  progress?: { analyzed?: number; totalFiles?: number; totalIssues?: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
   currentFile?: { filePath: string; layer: string } | null;
   fileReasoning?: string;
 }
@@ -81,12 +81,9 @@ function StepBar({ phase, progress }: { phase: string; progress: ReviewReportPro
       {/* progress stats on the right */}
       {progress && phase === "ANALYZING" && (
         <span className="ml-auto text-xs text-muted-foreground">
-          {progress.analyzed}/{progress.totalFiles} 文件 · {progress.totalIssues} 问题
-        </span>
-      )}
-      {progress && phase === "SUGGESTING" && (
-        <span className="ml-auto text-xs text-muted-foreground">
-          建议 {progress.suggestionCurrent ?? 0}/{progress.suggestionTotal ?? 0}
+          {progress.analyzed != null && <>{progress.analyzed}/{progress.totalFiles} 文件</>}
+          {progress.totalIssues != null && <> · {progress.totalIssues} 问题</>}
+          {(progress.suggestionTotal ?? 0) > 0 && <> · 建议 {progress.suggestionCurrent ?? 0}/{progress.suggestionTotal}</>}
         </span>
       )}
     </div>
@@ -370,10 +367,10 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
           <StepBar phase={phase} progress={progress} />
         </div>
         {/* Progress bar */}
-        {progress && phase === "ANALYZING" && progress.totalFiles > 0 && (
+        {progress && phase === "ANALYZING" && (progress.totalFiles ?? 0) > 0 && (
           <div className="mt-2 h-1 w-full rounded-full bg-muted overflow-hidden">
             <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-700 ease-out"
-              style={{ width: `${Math.round((progress.analyzed / progress.totalFiles) * 100)}%` }} />
+              style={{ width: `${Math.round(((progress.analyzed ?? 0) / (progress.totalFiles ?? 1)) * 100)}%` }} />
           </div>
         )}
         {progress && phase === "SUGGESTING" && (progress.suggestionTotal ?? 0) > 0 && (
@@ -502,7 +499,11 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    {phase === "SUGGESTING" ? "生成修复建议中..." : "扫描更多文件中..."}
+                    {phase === "SUGGESTING"
+                      ? "生成修复建议中..."
+                      : (progress?.suggestionTotal ?? 0) > 0
+                        ? "扫描更多文件 + 生成建议中..."
+                        : "扫描更多文件中..."}
                   </div>
                 )}
               </div>
@@ -527,15 +528,24 @@ export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">分析进度</h4>
               <div className="text-2xl font-bold text-indigo-600">
-                {phase === "SUGGESTING" ? (
-                  <>{progress.suggestionCurrent ?? 0}<span className="text-sm font-normal text-muted-foreground">/{progress.suggestionTotal ?? 0}</span></>
-                ) : (
+                {progress.analyzed != null ? (
                   <>{progress.analyzed}<span className="text-sm font-normal text-muted-foreground">/{progress.totalFiles}</span></>
+                ) : (
+                  <span className="text-sm text-muted-foreground">等待中...</span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {phase === "SUGGESTING" ? "条建议已生成" : "个文件已分析"}
-              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">个文件已分析</p>
+            </div>
+          )}
+
+          {/* Suggestion progress */}
+          {progress && (progress.suggestionTotal ?? 0) > 0 && (
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">修复建议</h4>
+              <div className="text-2xl font-bold text-amber-600">
+                {progress.suggestionCurrent ?? 0}<span className="text-sm font-normal text-muted-foreground">/{progress.suggestionTotal}</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">条建议已生成</p>
             </div>
           )}
 

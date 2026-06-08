@@ -44,9 +44,9 @@ export function useReview(reviewId: string | undefined) {
 }
 
 interface ProgressData {
-  analyzed: number;
-  totalFiles: number;
-  totalIssues: number;
+  analyzed?: number;
+  totalFiles?: number;
+  totalIssues?: number;
   suggestionCurrent?: number;
   suggestionTotal?: number;
 }
@@ -108,7 +108,7 @@ export function useReviewStream(reviewId: string | undefined) {
                     setStreamText((prev) => prev + parsed.content);
                     break;
                   case "progress":
-                    setProgress(parsed);
+                    setProgress((prev) => ({ ...prev, ...parsed }));
                     break;
                   case "file-start":
                     setCurrentFile(parsed);

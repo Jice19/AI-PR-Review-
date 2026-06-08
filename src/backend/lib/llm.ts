@@ -331,15 +331,18 @@ export async function callFlashStreamWithReasoning<T>(
   }, LLM_TIMEOUT_MS);
 
   try {
+    const params: OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming = {
+      model,
+      messages,
+      temperature: 0.1,
+      max_tokens: maxTokens,
+      stream: true,
+    };
+    // DeepSeek thinking via extra_body (not in OpenAI SDK types)
+    (params as unknown as Record<string, unknown>)["extra_body"] = { thinking: { type: "enabled" } };
+
     const stream = await getClient().chat.completions.create(
-      {
-        model,
-        messages,
-        temperature: 0.1,
-        max_tokens: maxTokens,
-        stream: true,
-        extra_body: { thinking: { type: "enabled" } } as Record<string, unknown>,
-      },
+      params,
       { signal: controller.signal }
     );
 
