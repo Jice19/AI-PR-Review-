@@ -44,9 +44,9 @@ export function useReview(reviewId: string | undefined) {
 }
 
 interface ProgressData {
-  analyzed: number;
-  totalFiles: number;
-  totalIssues: number;
+  analyzed?: number;
+  totalFiles?: number;
+  totalIssues?: number;
   suggestionCurrent?: number;
   suggestionTotal?: number;
 }
@@ -64,6 +64,13 @@ export function useReviewStream(reviewId: string | undefined) {
   const [complete, setComplete] = useState<CompleteData | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const completeRef = useRef(false);
+
+  // 当前正在分析的文件列表
+  const [activeFiles, setActiveFiles] = useState<{ filePath: string; layer: string }[]>([]);
+  // 每个文件的思考流内容
+  const [fileReasonings, setFileReasonings] = useState<Record<string, string>>({});
+  // 已完成分析的文件
+  const [completedFiles, setCompletedFiles] = useState<{ filePath: string; layer: string; issuesFound: number }[]>([]);
 
   useEffect(() => {
     if (!reviewId) return;
@@ -97,13 +104,27 @@ export function useReviewStream(reviewId: string | undefined) {
                 const parsed = JSON.parse(data);
                 switch (currentEvent) {
                   case "phase":
-                    setStreamPhase(parsed.label || parsed.phase);
+                    setStreamPhase(parsed.phase || parsed.label);
                     break;
                   case "token":
                     setStreamText((prev) => prev + parsed.content);
                     break;
                   case "progress":
-                    setProgress(parsed);
+                    setProgress((prev) => ({ ...prev, ...parsed }));
+                    break;
+                  case "file-start":
+                    setActiveFiles((prev) => [...prev, parsed]);
+                    setFileReasonings((prev) => ({ ...prev, [parsed.filePath]: "" }));
+                    break;
+                  case "reasoning":
+                    setFileReasonings((prev) => ({
+                      ...prev,
+                      [parsed.filePath]: (prev[parsed.filePath] || "") + parsed.content,
+                    }));
+                    break;
+                  case "file-done":
+                    setActiveFiles((prev) => prev.filter((f) => f.filePath !== parsed.filePath));
+                    setCompletedFiles((prev) => [...prev, parsed]);
                     break;
                   case "complete":
                     setComplete(parsed);
@@ -128,5 +149,5 @@ export function useReviewStream(reviewId: string | undefined) {
     return () => controller.abort();
   }, [reviewId]);
 
-  return { streamText, streamPhase, progress, complete, errorMsg };
+  return { streamText, streamPhase, progress, complete, errorMsg, activeFiles, fileReasonings, completedFiles };
 }

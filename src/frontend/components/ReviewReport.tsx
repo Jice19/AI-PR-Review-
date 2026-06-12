@@ -26,8 +26,12 @@ interface ReviewReportProps {
   review: ReviewReportType;
   onBack: () => void;
   streamText?: string;
+  streamPhase?: string;
   errorMsg?: string;
-  progress?: { analyzed: number; totalFiles: number; totalIssues: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
+  progress?: { analyzed?: number; totalFiles?: number; totalIssues?: number; suggestionCurrent?: number; suggestionTotal?: number } | null;
+  activeFiles?: { filePath: string; layer: string }[];
+  fileReasonings?: Record<string, string>;
+  completedFiles?: { filePath: string; layer: string; issuesFound: number }[];
 }
 
 function groupIssuesBySeverity(issues: Issue[]) {
@@ -40,50 +44,83 @@ function groupIssuesBySeverity(issues: Issue[]) {
   return SEVERITY_ORDER.filter((s) => groups[s]).map((s) => ({ severity: s, issues: groups[s] }));
 }
 
-// ========== Step Indicator (compact single-line) ==========
+
+
+
+// ========== Step Indicator (two-segment: fetch → analyze+suggest in parallel) ==========
 
 function StepBar({ phase, progress }: { phase: string; progress: ReviewReportProps["progress"] }) {
-  const steps = ["FETCHING", "ANALYZING", "SUGGESTING"];
-  const labels = ["获取代码", "AI 分析", "生成建议"];
-  const currentIdx = steps.indexOf(phase);
+  const currentIdx = ["FETCHING", "ANALYZING", "SUGGESTING"].indexOf(phase);
+  const hasSuggestions = (progress?.suggestionTotal ?? 0) > 0;
+
+  // ---- segment 1: fetch ----
+  const fetchDone = currentIdx > 0;
+  const fetchActive = currentIdx === 0;
+  const StepIcon = ({ done, active }: { done: boolean; active: boolean }) => (
+    <span
+      className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
+        done ? "bg-emerald-100 text-emerald-600"
+        : active ? "bg-indigo-500 text-white"
+        : "bg-muted text-muted-foreground"
+      }`}
+    >
+      {done ? "✓" : active ? (
+        <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+        </svg>
+      ) : "?" }
+    </span>
+  );
 
   return (
-    <div className="flex items-center gap-2">
-      {steps.map((s, i) => {
-        const done = i < currentIdx;
-        const active = i === currentIdx;
-        return (
-          <div key={s} className="flex items-center gap-1.5">
-            <span
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
-                done ? "bg-emerald-100 text-emerald-600"
-                : active ? "bg-indigo-500 text-white"
-                : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {done ? "✓" : active ? (
-                <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-              ) : i + 1}
-            </span>
-            <span className={`text-xs ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
-              {labels[i]}
-            </span>
-            {i < 2 && <span className="text-muted-foreground/30 text-xs">·</span>}
-          </div>
-        );
-      })}
-      {/* progress stats on the right */}
+    <div className="flex items-center gap-3">
+      {/* Segment 1: 获取代码 */}
+      <div className="flex items-center gap-1.5">
+        <StepIcon done={fetchDone} active={fetchActive} />
+        <span className={`text-xs ${fetchActive ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+          获取代码
+        </span>
+      </div>
+
+      {/* Separator */}
+      <span className="text-muted-foreground/20">│</span>
+
+      {/* Segment 2: 分析 + 建议 (parallel) */}
+      <div className="flex items-center gap-3">
+        {/* 分析 */}
+        <div className="flex items-center gap-1.5">
+          <StepIcon done={false} active={currentIdx >= 1} />
+          <span className={`text-xs ${currentIdx >= 1 ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+            分析
+          </span>
+        </div>
+        {/* 建议 — parallel with 分析 */}
+        <div className={`flex items-center gap-1.5 ${currentIdx >= 1 && hasSuggestions ? "" : "opacity-40"}`}>
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
+              currentIdx >= 1 && hasSuggestions ? "bg-amber-500 text-white" : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {currentIdx >= 1 && hasSuggestions ? (
+              <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+            ) : "3"}
+          </span>
+          <span className={`text-xs ${currentIdx >= 1 && hasSuggestions ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+            建议
+          </span>
+        </div>
+      </div>
+
+      {/* Stats on the right */}
       {progress && phase === "ANALYZING" && (
         <span className="ml-auto text-xs text-muted-foreground">
-          {progress.analyzed}/{progress.totalFiles} 文件 · {progress.totalIssues} 问题
-        </span>
-      )}
-      {progress && phase === "SUGGESTING" && (
-        <span className="ml-auto text-xs text-muted-foreground">
-          建议 {progress.suggestionCurrent ?? 0}/{progress.suggestionTotal ?? 0}
+          {progress.analyzed != null && <>{progress.analyzed}/{progress.totalFiles} 文件</>}
+          {progress.totalIssues != null && <> · {progress.totalIssues} 问题</>}
+          {hasSuggestions && <> · 建议 {progress.suggestionCurrent ?? 0}/{progress.suggestionTotal}</>}
         </span>
       )}
     </div>
@@ -134,9 +171,30 @@ function SeverityBar({ severityGroups }: { severityGroups: ReturnType<typeof gro
 
 // ========== Main Component ==========
 
-export function ReviewReport({ review, onBack, streamText, errorMsg, progress }: ReviewReportProps) {
+export function ReviewReport({ review, onBack, streamText, streamPhase, errorMsg, progress, activeFiles, fileReasonings, completedFiles }: ReviewReportProps) {
   const [collapsedIssues, setCollapsedIssues] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const reasoningRef = useRef<HTMLDivElement>(null);
+
+  // 自动选中最新文件，文件完成后切换到其他活跃文件
+  useEffect(() => {
+    if (!activeFiles || activeFiles.length === 0) {
+      if (selectedFilePath && !activeFiles?.length) setSelectedFilePath(null);
+      return;
+    }
+    if (!selectedFilePath || !activeFiles.find(f => f.filePath === selectedFilePath)) {
+      setSelectedFilePath(activeFiles[activeFiles.length - 1].filePath);
+    }
+  }, [activeFiles, selectedFilePath]);
+
+  // reasoning 面板自动滚到底部
+  const activeReasoning = (selectedFilePath && fileReasonings?.[selectedFilePath]) || "";
+  useEffect(() => {
+    if (reasoningRef.current && activeReasoning) {
+      reasoningRef.current.scrollTop = reasoningRef.current.scrollHeight;
+    }
+  }, [activeReasoning]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -334,7 +392,7 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
   }
 
   // ====== RUNNING: Live analysis dashboard ======
-  const phase = review.status;
+  const phase = streamPhase || review.status;
   const hasSummary = !!streamText;
   const hasIssues = allIssuesFlat.length > 0;
 
@@ -359,10 +417,10 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
           <StepBar phase={phase} progress={progress} />
         </div>
         {/* Progress bar */}
-        {progress && phase === "ANALYZING" && progress.totalFiles > 0 && (
+        {progress && phase === "ANALYZING" && (progress.totalFiles ?? 0) > 0 && (
           <div className="mt-2 h-1 w-full rounded-full bg-muted overflow-hidden">
             <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-700 ease-out"
-              style={{ width: `${Math.round((progress.analyzed / progress.totalFiles) * 100)}%` }} />
+              style={{ width: `${Math.round(((progress.analyzed ?? 0) / (progress.totalFiles ?? 1)) * 100)}%` }} />
           </div>
         )}
         {progress && phase === "SUGGESTING" && (progress.suggestionTotal ?? 0) > 0 && (
@@ -415,7 +473,72 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
 
           {/* Issue feed */}
           <div ref={issueFeedRef} className="flex-1 overflow-y-auto p-5">
-            {!hasIssues && phase === "ANALYZING" && (
+            {/* 文件分析：总览 + 选中文件 reasoning */}
+            {phase === "ANALYZING" && (activeFiles && activeFiles.length > 0 || completedFiles && completedFiles.length > 0) && (
+              <div className="mb-4 rounded-lg border border-border/40 bg-card overflow-hidden">
+                {/* === 总览：所有文件 compact badges === */}
+                <div className="px-3 py-2 bg-muted/20 border-b border-border/20">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {/* 活跃文件 */}
+                    {activeFiles?.map((f) => (
+                      <button
+                        key={f.filePath}
+                        onClick={() => setSelectedFilePath(f.filePath)}
+                        className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition-colors ${
+                          f.filePath === selectedFilePath
+                            ? "bg-indigo-100 text-indigo-700 font-medium"
+                            : "bg-indigo-50/50 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                        <span className="font-mono max-w-[100px] truncate">{f.filePath.split("/").pop()}</span>
+                      </button>
+                    ))}
+                    {/* 已完成文件 */}
+                    {completedFiles?.map((f) => (
+                      <button
+                        key={f.filePath}
+                        onClick={() => setSelectedFilePath(f.filePath)}
+                        className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition-colors ${
+                          f.filePath === selectedFilePath
+                            ? "bg-emerald-100 text-emerald-700 font-medium"
+                            : "bg-emerald-50/50 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="font-mono max-w-[100px] truncate">{f.filePath.split("/").pop()}</span>
+                        {f.issuesFound > 0 && (
+                          <span className="text-[10px] text-red-500">{f.issuesFound}</span>
+                        )}
+                      </button>
+                    ))}
+                    <span className="ml-auto text-[10px] text-muted-foreground shrink-0">
+                      {progress?.analyzed}/{progress?.totalFiles}
+                    </span>
+                  </div>
+                </div>
+
+                {/* === Tab 内容：选中文件的 reasoning === */}
+                {selectedFilePath && fileReasonings?.[selectedFilePath] != null && (
+                <div className="p-3">
+                  <div className="mb-1.5 flex items-center gap-1.5">
+                    <span className="text-xs">🧠</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">思考中</span>
+                    <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[300px]">
+                      {selectedFilePath}
+                    </span>
+                  </div>
+                  <div ref={reasoningRef} className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground max-h-56 overflow-y-auto">
+                    {activeReasoning || "等待推理..."}
+                    <span className="ml-0.5 inline-block h-3 w-0.5 animate-pulse bg-amber-500 align-middle" />
+                  </div>
+                </div>
+                )}
+              </div>
+            )}
+
+            {/* 等待第一个文件开始分析 */}
+            {phase === "ANALYZING" && (!activeFiles || activeFiles.length === 0) && !hasIssues && (
               <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground justify-center">
                 <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -425,6 +548,7 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
               </div>
             )}
 
+            {/* 发现的问题 */}
             {hasIssues && (
               <div className="space-y-3 stagger">
                 {allIssuesFlat.map((issue, i) => {
@@ -464,7 +588,19 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    {phase === "SUGGESTING" ? "生成修复建议中..." : "扫描更多文件中..."}
+                    {phase === "SUGGESTING"
+                      ? "生成修复建议中..."
+                      : "扫描更多文件中..."}
+                    {(progress?.suggestionTotal ?? 0) > 0 && phase !== "SUGGESTING" && (
+                      <>
+                        <span className="text-muted-foreground/30">·</span>
+                        <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        生成建议中...
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -489,15 +625,24 @@ export function ReviewReport({ review, onBack, streamText, errorMsg, progress }:
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">分析进度</h4>
               <div className="text-2xl font-bold text-indigo-600">
-                {phase === "SUGGESTING" ? (
-                  <>{progress.suggestionCurrent ?? 0}<span className="text-sm font-normal text-muted-foreground">/{progress.suggestionTotal ?? 0}</span></>
-                ) : (
+                {progress.analyzed != null ? (
                   <>{progress.analyzed}<span className="text-sm font-normal text-muted-foreground">/{progress.totalFiles}</span></>
+                ) : (
+                  <span className="text-sm text-muted-foreground">等待中...</span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {phase === "SUGGESTING" ? "条建议已生成" : "个文件已分析"}
-              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">个文件已分析</p>
+            </div>
+          )}
+
+          {/* Suggestion progress */}
+          {progress && (progress.suggestionTotal ?? 0) > 0 && (
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">修复建议</h4>
+              <div className="text-2xl font-bold text-amber-600">
+                {progress.suggestionCurrent ?? 0}<span className="text-sm font-normal text-muted-foreground">/{progress.suggestionTotal}</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">条建议已生成</p>
             </div>
           )}
 
